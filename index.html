@@ -367,12 +367,23 @@
       }
 
       /* Penyesuaian saat Mode Website dipilih di desktop (Tampilan Website Penuh & Solid) */
+      html.preview-desktop {
+        font-size: 17.5px;
+      }
+      html.preview-desktop .text-\[10px\] {
+        font-size: 12px !important;
+        line-height: 1.35 !important;
+      }
+      html.preview-desktop .text-\[11px\] {
+        font-size: 13px !important;
+        line-height: 1.4 !important;
+      }
       html.preview-desktop body {
         background-color: var(--c-cream-bg, #F7F2E7);
       }
       html.preview-desktop #app-shell {
-        max-width: none;
-        width: 100%;
+        max-width: none !important;
+        width: 100% !important;
         min-height: calc(100dvh - 52px);
         flex-direction: row;
         border-left: none;
@@ -382,7 +393,7 @@
       html.preview-desktop #desktop-sidebar {
         display: flex;
         flex-direction: column;
-        width: 268px;
+        width: 280px;
         flex-shrink: 0;
         position: sticky;
         top: 52px;
@@ -392,8 +403,8 @@
         top: 52px;
       }
       html.preview-desktop #app-header-inner {
-        padding-left: 1.75rem;
-        padding-right: 1.75rem;
+        padding-left: 2rem;
+        padding-right: 2rem;
       }
       html.preview-desktop #btn-header-beranda,
       html.preview-desktop #mobile-bottom-nav,
@@ -407,28 +418,27 @@
         display: flex;
       }
       html.preview-desktop #app-main-content {
-        padding: 1.5rem 1.75rem 3rem;
-        max-width: 1280px;
-        margin-left: auto;
-        margin-right: auto;
+        padding: 1.5rem 2rem 3rem;
+        max-width: 100%;
+        width: 100%;
       }
       html.preview-desktop #role-banner-container {
-        padding-left: 1.75rem;
-        padding-right: 1.75rem;
-        max-width: 1280px;
-        margin-left: auto;
-        margin-right: auto;
+        padding-left: 2rem;
+        padding-right: 2rem;
+        max-width: 100%;
+        width: 100%;
       }
 
       /* Layar Hero & Skeleton Split-Screen Penuh 50/50 saat Mode Website (Anti Zoom-Out) */
       html.preview-desktop #hero-front-screen,
       html.preview-desktop #skeleton-transition-overlay {
-        top: 52px;
-        bottom: 0;
-        left: 0;
-        right: 0;
-        transform: none;
-        max-width: none;
+        top: 52px !important;
+        bottom: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        width: 100% !important;
+        max-width: none !important;
+        transform: none !important;
         border-left: none;
         border-right: none;
       }
