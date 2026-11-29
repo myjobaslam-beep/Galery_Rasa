@@ -371,7 +371,51 @@
         box-shadow: 0 24px 55px -15px rgba(31, 27, 22, 0.25);
       }
       html.preview-mobile #hero-front-screen {
-        justify-content: space-between !important;
+        justify-content: center !important;
+      }
+      html.preview-mobile .hero-watermark-ring {
+        width: 340px !important;
+        height: 340px !important;
+      }
+      html.preview-mobile .hero-inner-container {
+        display: flex !important;
+        flex-direction: column !important;
+        flex: 0 1 auto !important;
+        max-width: 100% !important;
+        justify-content: center !important;
+        align-items: center !important;
+        padding: 2rem 1.25rem !important;
+        gap: 1.75rem !important;
+      }
+      html.preview-mobile .hero-emblem-wrap {
+        width: 8.5rem !important;
+        height: 8.5rem !important;
+      }
+      html.preview-mobile #skeleton-for-dashboard {
+        flex-direction: column !important;
+      }
+      html.preview-mobile #skeleton-for-dashboard .lg\:px-8 {
+        padding-left: 0.75rem !important;
+        padding-right: 0.75rem !important;
+      }
+      html.preview-mobile #skeleton-for-dashboard .lg\:p-8 {
+        padding: 1rem !important;
+      }
+      html.preview-mobile .skel-mobile-logo {
+        display: block !important;
+      }
+      html.preview-mobile .skel-mobile-nav {
+        display: grid !important;
+      }
+      html.preview-mobile #skeleton-for-hero {
+        justify-content: center !important;
+      }
+      html.preview-mobile .skel-hero-inner {
+        display: flex !important;
+        flex-direction: column !important;
+        flex: 0 1 auto !important;
+        justify-content: center !important;
+        gap: 1.75rem !important;
       }
       html.preview-mobile .hero-inner-container {
         display: flex !important;
@@ -479,37 +523,37 @@
     <section
       id="hero-front-screen"
       aria-label="Layar Depan Galery Rasa"
-      class="fixed inset-0 lg:top-11 w-full z-[45] bg-[#F6F0DF] overflow-y-auto overflow-x-hidden flex flex-col justify-between lg:justify-center"
+      class="fixed inset-0 lg:top-11 w-full z-[45] bg-[#F6F0DF] overflow-y-auto overflow-x-hidden flex flex-col items-center justify-center"
     >
-      <!-- Latar Belakang Bergaya Emblem Logo Galery Rasa -->
-      <div class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-        <div class="hero-radial-bg absolute inset-0 bg-[radial-gradient(circle_at_50%_32%,#FFFDF7_0%,#F6F0DF_55%,#E8DAC0_100%)]"></div>
+      <!-- Latar Belakang Bergaya Emblem Logo Galery Rasa (Rasio 1:1 Anti-Melar) -->
+      <div class="pointer-events-none absolute inset-0 overflow-hidden flex items-center justify-center" aria-hidden="true">
+        <div class="hero-radial-bg absolute inset-0 bg-[radial-gradient(circle_at_50%_38%,#FFFDF7_0%,#F6F0DF_58%,#E8DAC0_100%)]"></div>
 
-        <!-- Motif Cincin Besar Logo sebagai Background Penuh -->
-        <svg viewBox="0 0 420 760" preserveAspectRatio="xMidYMid slice" class="w-full h-full opacity-95" xmlns="http://www.w3.org/2000/svg">
-          <circle cx="210" cy="340" r="285" fill="none" stroke="#1F1B16" stroke-width="2" opacity="0.14"/>
-          <circle cx="210" cy="340" r="258" fill="none" stroke="#B8934C" stroke-width="34" opacity="0.22"/>
-          <circle cx="210" cy="340" r="232" fill="none" stroke="#1F1B16" stroke-width="2" opacity="0.14"/>
-          <circle cx="210" cy="340" r="172" fill="#F6F0DF" fill-opacity="0.45" stroke="#B8934C" stroke-width="10" stroke-opacity="0.25"/>
-          <circle cx="210" cy="340" r="158" fill="none" stroke="#1F1B16" stroke-width="1.5" stroke-dasharray="5 7" opacity="0.18"/>
-          <text x="210" y="325" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-style="italic" font-size="88" fill="#B8934C" fill-opacity="0.09" stroke="#1F1B16" stroke-opacity="0.06" stroke-width="3" paint-order="stroke">Galery</text>
-          <text x="210" y="405" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-style="italic" font-size="82" fill="#B8934C" fill-opacity="0.09" stroke="#1F1B16" stroke-opacity="0.06" stroke-width="3" paint-order="stroke">Rasa</text>
-          <path d="M 85 445 Q 210 420 335 445" fill="none" stroke="#1F1B16" stroke-width="3" stroke-linecap="round" opacity="0.12"/>
+        <!-- Motif Cincin Bulat Proporsional 1:1 sebagai Watermark Tengah -->
+        <svg viewBox="0 0 420 420" class="hero-watermark-ring relative z-0 w-[min(88vw,380px)] lg:w-[500px] aspect-square opacity-95 shrink-0" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="210" cy="210" r="200" fill="none" stroke="#1F1B16" stroke-width="2" opacity="0.13"/>
+          <circle cx="210" cy="210" r="180" fill="none" stroke="#B8934C" stroke-width="26" opacity="0.20"/>
+          <circle cx="210" cy="210" r="160" fill="none" stroke="#1F1B16" stroke-width="1.8" opacity="0.13"/>
+          <circle cx="210" cy="210" r="134" fill="#F6F0DF" fill-opacity="0.45" stroke="#B8934C" stroke-width="8" stroke-opacity="0.22"/>
+          <circle cx="210" cy="210" r="122" fill="none" stroke="#1F1B16" stroke-width="1.4" stroke-dasharray="5 7" opacity="0.18"/>
+          <text x="210" y="196" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-style="italic" font-size="68" fill="#B8934C" fill-opacity="0.09" stroke="#1F1B16" stroke-opacity="0.06" stroke-width="2.5" paint-order="stroke">Galery</text>
+          <text x="210" y="258" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-style="italic" font-size="64" fill="#B8934C" fill-opacity="0.09" stroke="#1F1B16" stroke-opacity="0.06" stroke-width="2.5" paint-order="stroke">Rasa</text>
+          <path d="M 105 288 Q 210 268 315 288" fill="none" stroke="#1F1B16" stroke-width="2.5" stroke-linecap="round" opacity="0.12"/>
         </svg>
       </div>
 
-      <!-- Kontainer Hero: Vertikal Penuh di Mobile, 2 Kolom Simetris di Website Desktop -->
-      <div class="hero-inner-container relative z-10 w-full max-w-md lg:max-w-4xl mx-auto flex-1 lg:flex-none flex flex-col lg:grid lg:grid-cols-2 lg:items-center lg:gap-10 justify-between px-5 pt-8 pb-8 lg:py-12">
+      <!-- Kontainer Hero: Vertikal Rapat & Terpusat di Mobile, 2 Kolom Simetris di Website Desktop -->
+      <div class="hero-inner-container relative z-10 w-full max-w-sm lg:max-w-4xl mx-auto flex flex-col lg:grid lg:grid-cols-2 items-center justify-center gap-7 lg:gap-12 px-5 py-8 lg:py-12 my-auto">
 
         <!-- Konten Hero Bagian Atas (Mobile) / Kiri (Web): Badge & Emblem Utama -->
-        <div class="pb-4 lg:pb-0 flex flex-col items-center text-center">
+        <div class="flex flex-col items-center text-center">
           <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cardWhite/85 backdrop-blur-xs border border-goldBrand/40 text-[10px] font-bold uppercase tracking-widest text-goldDark shadow-xs">
             <i data-lucide="sparkles" class="w-3 h-3 text-goldBrand"></i>
             Asisten Digital UMKM F&amp;B
           </span>
 
           <!-- Emblem Bulat Logo Galery Rasa Est. 2025 -->
-          <div class="hero-emblem-wrap mt-6 w-40 h-40 sm:w-44 sm:h-44 lg:w-56 lg:h-56 rounded-full p-1.5 bg-cardWhite/70 shadow-2xl shadow-goldBrand/25 border border-goldBrand/40 animate-float-emblem">
+          <div class="hero-emblem-wrap mt-4 w-32 h-32 sm:w-36 sm:h-36 lg:w-52 lg:h-52 rounded-full p-1.5 bg-cardWhite/75 shadow-2xl shadow-goldBrand/25 border border-goldBrand/40 animate-float-emblem">
             <svg viewBox="0 0 120 120" class="w-full h-full drop-shadow-sm" xmlns="http://www.w3.org/2000/svg" aria-label="Logo Resmi Galery Rasa Est. 2025">
               <circle cx="60" cy="60" r="57" fill="#F6F0DF" stroke="#1F1B16" stroke-width="2.6"/>
               <circle cx="60" cy="60" r="51" fill="none" stroke="#B8934C" stroke-width="8.5"/>
@@ -527,7 +571,7 @@
         </div>
 
         <!-- Konten Hero Bagian Bawah (Mobile) / Kanan (Web): Motivasi UMKM + Gerbang Pilihan Masuk -->
-        <div class="pt-2 lg:pt-0 w-full">
+        <div class="w-full">
           <div class="hero-card-box bg-[#FBF7EC]/92 backdrop-blur-md border border-goldBrand/40 rounded-3xl p-5 lg:p-6 shadow-xl shadow-stone-500/15 space-y-4 text-center">
 
             <!-- STEP 1: TAMPILAN AWAL HERO -->
@@ -793,16 +837,16 @@
       </div>
 
       <!-- Kerangka transisi kembali menuju Layar Depan (Hero) -->
-      <div id="skeleton-for-hero" class="hidden flex-1 flex flex-col justify-between lg:justify-center px-5 py-8 h-full">
-        <div class="skel-hero-inner w-full max-w-md lg:max-w-4xl mx-auto flex-1 lg:flex-none flex flex-col lg:grid lg:grid-cols-2 lg:items-center lg:gap-10 justify-between">
-          <div class="flex flex-col items-center pt-2 space-y-6">
+      <div id="skeleton-for-hero" class="hidden flex-1 flex flex-col items-center justify-center px-5 py-8 h-full">
+        <div class="skel-hero-inner w-full max-w-sm lg:max-w-4xl mx-auto flex flex-col lg:grid lg:grid-cols-2 lg:items-center gap-7 lg:gap-12 justify-center">
+          <div class="flex flex-col items-center space-y-4">
             <div class="w-44 h-6 rounded-full skeleton-block"></div>
-            <div class="w-40 h-40 sm:w-44 sm:h-44 lg:w-56 lg:h-56 rounded-full p-2 border border-borderWarm bg-cardWhite/60 flex items-center justify-center">
+            <div class="w-32 h-32 sm:w-36 sm:h-36 lg:w-52 lg:h-52 rounded-full p-2 border border-borderWarm bg-cardWhite/60 flex items-center justify-center">
               <div class="w-full h-full rounded-full skeleton-block"></div>
             </div>
           </div>
 
-          <div class="rounded-3xl border border-borderWarm bg-cardWhite p-5 lg:p-6 space-y-4">
+          <div class="w-full rounded-3xl border border-borderWarm bg-cardWhite p-5 lg:p-6 space-y-4">
             <div class="space-y-2 flex flex-col items-center">
               <div class="w-5/6 h-4 rounded-full skeleton-block"></div>
               <div class="w-2/3 h-4 rounded-full skeleton-block"></div>
