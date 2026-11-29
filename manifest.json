@@ -1,0 +1,50 @@
+{
+  "name": "Galery Rasa — Bisnis F&B",
+  "short_name": "Galery Rasa",
+  "description": "Asisten digital operasional UMKM F&B Galery Rasa: Saldo Bisnis, Stock Opname (S.O), Belanja & Nota, Kalkulator HPP, Katalog Menu WhatsApp, dan Branding.",
+  "id": "/Galery_Rasa/",
+  "start_url": "/Galery_Rasa/index.html",
+  "scope": "/Galery_Rasa/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
+  "background_color": "#19140F",
+  "theme_color": "#F7F2E7",
+  "lang": "id",
+  "categories": ["business", "finance", "food"],
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Katalog Menu Publik",
+      "short_name": "Katalog",
+      "description": "Buka langsung etalase Katalog Menu Galery Rasa",
+      "url": "/Galery_Rasa/index.html?mode=katalog",
+      "icons": [{ "src": "./icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}
