@@ -204,12 +204,115 @@
     }
 
     /* ==================== PENGATURAN ADAPTIF MODE HP VS MODE WEBSITE ==================== */
+    /* Pastikan class .hidden selalu menang terhadap display ID/utility */
+    #hero-front-screen.hidden,
+    #skeleton-transition-overlay.hidden,
+    #skeleton-for-dashboard.hidden,
+    #skeleton-for-hero.hidden,
+    .view-panel.hidden {
+      display: none !important;
+    }
+
     /* Default (HP asli < 1024px & Mode HP di Desktop): tampil 100% seperti aplikasi mobile */
     #preview-mode-switcher,
     #desktop-sidebar,
     #desktop-header-title-wrap,
     .gr-web-only {
       display: none;
+    }
+
+    /* Tata letak Hero Solid 2-Zona (Mobile: Atas Visual Espresso + Bawah Panel Aksi Solid) */
+    #hero-front-screen {
+      display: flex;
+      flex-direction: column;
+      background-color: #17120E;
+    }
+    #hero-layout-grid {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      min-height: 100%;
+      flex: 1;
+    }
+    #hero-visual-panel {
+      position: relative;
+      flex: 1 1 50%;
+      min-height: 290px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem 1.5rem 2.25rem;
+      overflow: hidden;
+      background: linear-gradient(155deg, #272019 0%, #19140F 58%, #120E0A 100%);
+      color: #F7F2E7;
+    }
+    #hero-action-panel {
+      position: relative;
+      z-index: 2;
+      flex: 0 0 auto;
+      background-color: var(--c-cream-bg);
+      border-top-left-radius: 2rem;
+      border-top-right-radius: 2rem;
+      margin-top: -1.5rem;
+      padding: 1.75rem 1.35rem calc(1.75rem + env(safe-area-inset-bottom, 0px));
+      border-top: 2px solid rgba(184, 147, 76, 0.4);
+      box-shadow: 0 -14px 36px rgba(0, 0, 0, 0.28);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #hero-action-card {
+      width: 100%;
+      max-width: 380px;
+      background-color: var(--c-card-white);
+      border: 1px solid var(--c-border-warm);
+      border-radius: 1.5rem;
+      padding: 1.5rem;
+      box-shadow: 0 10px 28px rgba(31, 27, 22, 0.08);
+    }
+    #hero-emblem-ring {
+      width: 8.5rem;
+      height: 8.5rem;
+    }
+    #hero-brand-heading {
+      font-size: 1.5rem;
+    }
+    #hero-headline {
+      font-size: 1.2rem;
+      line-height: 1.38;
+    }
+    #hero-watermark-svg {
+      width: min(82vw, 310px);
+    }
+
+    /* Kerangka Skeleton Hero (Mobile 2-Zona) */
+    #skeleton-hero-grid {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+    }
+    #skeleton-hero-visual {
+      flex: 1 1 50%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem 1.5rem;
+      background-color: var(--c-cream-soft);
+    }
+    #skeleton-hero-action {
+      flex: 0 0 auto;
+      padding: 1.75rem 1.35rem;
+      background-color: var(--c-cream-bg);
+      border-top-left-radius: 2rem;
+      border-top-right-radius: 2rem;
+      margin-top: -1.25rem;
+      border-top: 1px solid var(--c-border-warm);
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
     .gr-web-grid-12,
@@ -236,16 +339,16 @@
         display: flex;
       }
 
-      /* Penyesuaian saat Mode HP dipilih di desktop (bingkai 430px terpusat rapi) */
+      /* Penyesuaian saat Mode HP dipilih di desktop (bingkai HP solid 430px terpusat rapi) */
       html.preview-mobile #app-shell {
         max-width: 430px;
-        min-height: calc(100dvh - 48px);
+        min-height: calc(100dvh - 52px);
         margin-left: auto;
         margin-right: auto;
       }
       html.preview-mobile #hero-front-screen,
       html.preview-mobile #skeleton-transition-overlay {
-        top: 48px;
+        top: 52px;
         bottom: 0;
         left: 50%;
         transform: translateX(-50%);
@@ -253,17 +356,24 @@
         max-width: 430px;
       }
       html.preview-mobile #app-top-header {
-        top: 48px;
+        top: 52px;
+      }
+      html.preview-mobile #hero-visual-panel {
+        flex: 1 1 52%;
+      }
+      html.preview-mobile #hero-action-panel {
+        flex: 0 0 auto;
+        padding: 1.75rem 1.35rem 2.25rem;
       }
 
-      /* Penyesuaian saat Mode Website dipilih di desktop (Tampilan Website Penuh) */
+      /* Penyesuaian saat Mode Website dipilih di desktop (Tampilan Website Penuh & Solid) */
       html.preview-desktop body {
         background-color: var(--c-cream-bg, #F7F2E7);
       }
       html.preview-desktop #app-shell {
         max-width: none;
         width: 100%;
-        min-height: calc(100dvh - 48px);
+        min-height: calc(100dvh - 52px);
         flex-direction: row;
         border-left: none;
         border-right: none;
@@ -272,14 +382,14 @@
       html.preview-desktop #desktop-sidebar {
         display: flex;
         flex-direction: column;
-        width: 260px;
+        width: 268px;
         flex-shrink: 0;
         position: sticky;
-        top: 48px;
-        height: calc(100dvh - 48px);
+        top: 52px;
+        height: calc(100dvh - 52px);
       }
       html.preview-desktop #app-top-header {
-        top: 48px;
+        top: 52px;
       }
       html.preview-desktop #app-header-inner {
         padding-left: 1.75rem;
@@ -310,10 +420,10 @@
         margin-right: auto;
       }
 
-      /* Layar Hero & Skeleton melebar penuh 2 kolom saat Mode Website */
+      /* Layar Hero & Skeleton Split-Screen Penuh 50/50 saat Mode Website (Anti Zoom-Out) */
       html.preview-desktop #hero-front-screen,
       html.preview-desktop #skeleton-transition-overlay {
-        top: 48px;
+        top: 52px;
         bottom: 0;
         left: 0;
         right: 0;
@@ -322,19 +432,59 @@
         border-left: none;
         border-right: none;
       }
-      html.preview-desktop #hero-inner-container {
-        max-width: 860px;
+      html.preview-desktop #hero-layout-grid {
         display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 3rem;
-        align-items: center;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        min-height: calc(100dvh - 52px);
+      }
+      html.preview-desktop #hero-visual-panel {
+        min-height: 100%;
+        padding: 3.5rem 3rem;
+        border-right: 3px solid rgba(184, 147, 76, 0.35);
+      }
+      html.preview-desktop #hero-action-panel {
+        margin-top: 0;
+        border-radius: 0;
+        border-top: none;
+        box-shadow: none;
+        padding: 3.5rem 3rem;
+        background: radial-gradient(circle at 80% 20%, rgba(184, 147, 76, 0.1) 0%, transparent 55%), var(--c-cream-bg);
+      }
+      html.preview-desktop #hero-action-card {
+        max-width: 480px;
+        padding: 2.5rem;
+        border-radius: 2rem;
+        border-width: 1.5px;
+        box-shadow: 0 22px 50px rgba(31, 27, 22, 0.09);
       }
       html.preview-desktop #hero-emblem-ring {
-        width: 11rem;
-        height: 11rem;
+        width: 12.5rem;
+        height: 12.5rem;
+      }
+      html.preview-desktop #hero-brand-heading {
+        font-size: 2.25rem;
+      }
+      html.preview-desktop #hero-headline {
+        font-size: 1.75rem;
+        line-height: 1.3;
       }
       html.preview-desktop #hero-watermark-svg {
-        width: 470px;
+        width: min(44vw, 520px);
+      }
+
+      /* Kerangka Skeleton Hero Split-Screen di Mode Website */
+      html.preview-desktop #skeleton-hero-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      }
+      html.preview-desktop #skeleton-hero-visual {
+        border-right: 1px solid var(--c-border-warm);
+      }
+      html.preview-desktop #skeleton-hero-action {
+        margin-top: 0;
+        border-radius: 0;
+        border-top: none;
+        padding: 3.5rem 3rem;
       }
 
       /* Grid multi-kolom untuk dashboard Mode Website */
@@ -361,14 +511,14 @@
         gap: 1.25rem;
       }
 
-      /* Modal tampil terpusat seperti dialog web saat Mode Website */
+      /* Modal tampil terpusat solid seperti dialog web saat Mode Website */
       html.preview-desktop .gr-modal-backdrop {
         align-items: center;
-        padding: 1rem;
+        padding: 1.5rem;
       }
       html.preview-desktop .gr-modal-sheet {
-        max-width: 520px;
-        border-radius: 1.5rem;
+        max-width: 500px;
+        border-radius: 1.75rem;
       }
       html.preview-desktop #toast-container {
         bottom: 1.5rem;
@@ -391,10 +541,10 @@
 <body class="min-h-dvh-app antialiased bg-creamBg selection:bg-goldBrand/25 selection:text-espresso">
 
   <!-- ==================== BAR PRATINJAU MODE HP VS MODE WEBSITE (KHUSUS DESKTOP) ==================== -->
-  <div id="preview-mode-switcher" class="sticky top-0 z-[55] h-12 w-full bg-cardWhite/95 backdrop-blur-md border-b border-borderWarm px-5 items-center justify-between gap-3">
-    <div class="flex items-center gap-2 min-w-0">
-      <span class="w-2 h-2 rounded-full bg-goldBrand shrink-0"></span>
-      <span class="text-xs font-extrabold text-espresso truncate">Pratinjau Galery Rasa</span>
+  <div id="preview-mode-switcher" class="sticky top-0 z-[55] h-[52px] w-full bg-cardWhite/95 backdrop-blur-md border-b border-borderWarm px-6 items-center justify-between gap-3 shadow-xs">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <span class="w-2.5 h-2.5 rounded-full bg-goldBrand shrink-0"></span>
+      <span class="text-xs font-extrabold tracking-tight text-espresso truncate">Pratinjau Galery Rasa</span>
     </div>
 
     <div class="inline-flex items-center p-1 rounded-xl bg-creamSoft border border-borderWarm gap-1">
@@ -402,7 +552,7 @@
         id="btn-mode-mobile"
         type="button"
         onclick="setPreviewMode('mobile')"
-        class="px-3 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1.5 text-mutedText hover:text-espresso transition"
+        class="px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 text-mutedText hover:text-espresso transition"
       >
         <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
         Mode HP
@@ -411,83 +561,96 @@
         id="btn-mode-desktop"
         type="button"
         onclick="setPreviewMode('desktop')"
-        class="px-3 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1.5 bg-goldBrand text-white shadow-xs transition"
+        class="px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 bg-goldBrand text-white shadow-xs transition"
       >
         <i data-lucide="monitor" class="w-3.5 h-3.5"></i>
         Mode Website
       </button>
     </div>
 
-    <span id="preview-mode-status" class="text-[11px] font-semibold text-mutedText whitespace-nowrap">Tampilan Website Penuh</span>
+    <span id="preview-mode-status" class="text-xs font-semibold text-mutedText whitespace-nowrap">Tampilan Website Penuh</span>
   </div>
 
   <!-- ==================== KERANGKA UTAMA APLIKASI (ADAPTIF HP & WEBSITE) ==================== -->
   <div id="app-shell" class="w-full max-w-[430px] mx-auto min-h-dvh-app bg-creamBg relative flex flex-col sm:border-x sm:border-borderWarm sm:shadow-2xl">
 
-    <!-- ==================== LAYAR PALING DEPAN (HERO & GERBANG AKSES) ==================== -->
+    <!-- ==================== LAYAR PALING DEPAN (HERO SOLID 2-PANEL & GERBANG AKSES) ==================== -->
     <section
       id="hero-front-screen"
       aria-label="Layar Depan Galery Rasa"
-      class="fixed inset-y-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-[45] bg-[#F6F0DF] overflow-y-auto overflow-x-hidden flex flex-col items-center justify-center sm:border-x sm:border-borderWarm"
+      class="fixed inset-y-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-[45] overflow-y-auto overflow-x-hidden sm:border-x sm:border-borderWarm"
     >
-      <!-- Latar Belakang Bergaya Emblem Logo Galery Rasa (Rasio 1:1 Anti-Melar) -->
-      <div class="pointer-events-none absolute inset-0 overflow-hidden flex items-center justify-center" aria-hidden="true">
-        <div class="hero-radial-bg absolute inset-0 bg-[radial-gradient(circle_at_50%_38%,#FFFDF7_0%,#F6F0DF_58%,#E8DAC0_100%)]"></div>
-
-        <svg id="hero-watermark-svg" viewBox="0 0 420 420" class="relative z-0 w-[min(86vw,350px)] aspect-square opacity-95 shrink-0" xmlns="http://www.w3.org/2000/svg">
-          <circle cx="210" cy="210" r="200" fill="none" stroke="#1F1B16" stroke-width="2" opacity="0.13"/>
-          <circle cx="210" cy="210" r="180" fill="none" stroke="#B8934C" stroke-width="26" opacity="0.20"/>
-          <circle cx="210" cy="210" r="160" fill="none" stroke="#1F1B16" stroke-width="1.8" opacity="0.13"/>
-          <circle cx="210" cy="210" r="134" fill="#F6F0DF" fill-opacity="0.45" stroke="#B8934C" stroke-width="8" stroke-opacity="0.22"/>
-          <circle cx="210" cy="210" r="122" fill="none" stroke="#1F1B16" stroke-width="1.4" stroke-dasharray="5 7" opacity="0.18"/>
-          <text x="210" y="196" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-style="italic" font-size="68" fill="#B8934C" fill-opacity="0.09" stroke="#1F1B16" stroke-opacity="0.06" stroke-width="2.5" paint-order="stroke">Galery</text>
-          <text x="210" y="258" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-style="italic" font-size="64" fill="#B8934C" fill-opacity="0.09" stroke="#1F1B16" stroke-opacity="0.06" stroke-width="2.5" paint-order="stroke">Rasa</text>
-          <path d="M 105 288 Q 210 268 315 288" fill="none" stroke="#1F1B16" stroke-width="2.5" stroke-linecap="round" opacity="0.12"/>
-        </svg>
-      </div>
-
-      <!-- Kontainer Hero (1 Kolom Rapat di HP, 2 Kolom Seimbang di Website) -->
-      <div id="hero-inner-container" class="relative z-10 w-full max-w-[380px] mx-auto flex flex-col items-center justify-center gap-7 px-5 py-8 my-auto">
-
-        <!-- Badge & Emblem Utama -->
-        <div class="flex flex-col items-center text-center">
-          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cardWhite/85 backdrop-blur-xs border border-goldBrand/40 text-[10px] font-bold uppercase tracking-widest text-goldDark shadow-xs">
-            <i data-lucide="sparkles" class="w-3 h-3 text-goldBrand"></i>
-            Asisten Digital UMKM F&amp;B
-          </span>
-
-          <div id="hero-emblem-ring" class="mt-4 w-36 h-36 rounded-full p-1.5 bg-cardWhite/75 shadow-2xl shadow-goldBrand/25 border border-goldBrand/40 animate-float-emblem">
-            <svg viewBox="0 0 120 120" class="w-full h-full drop-shadow-sm" xmlns="http://www.w3.org/2000/svg" aria-label="Logo Resmi Galery Rasa Est. 2025">
-              <circle cx="60" cy="60" r="57" fill="#F6F0DF" stroke="#1F1B16" stroke-width="2.5"/>
-              <circle cx="60" cy="60" r="51" fill="none" stroke="#B8934C" stroke-width="8"/>
-              <circle cx="60" cy="60" r="45" fill="#F6F0DF" stroke="#1F1B16" stroke-width="2"/>
-              <text x="60" y="55" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-style="italic" font-size="22" fill="#FFFFFF" stroke="#1F1B16" stroke-width="4" paint-order="stroke">Galery</text>
-              <text x="60" y="76" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-style="italic" font-size="20" fill="#FFFFFF" stroke="#1F1B16" stroke-width="3.6" paint-order="stroke">Rasa</text>
-              <path d="M 30 85 Q 60 79 90 85" fill="none" stroke="#1F1B16" stroke-width="2" stroke-linecap="round"/>
-              <text x="60" y="96" text-anchor="middle" font-family="monospace" font-weight="700" font-size="8.5" fill="#1F1B16" letter-spacing="0.8">EST. 2025</text>
+      <div id="hero-layout-grid">
+        <!-- Panel Visual Brand Solid (Atas di HP, Kiri 50% di Website) -->
+        <div id="hero-visual-panel">
+          <!-- Watermark Emblem Halus di Latar Belakang Panel Espresso -->
+          <div class="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden" aria-hidden="true">
+            <svg id="hero-watermark-svg" viewBox="0 0 420 420" class="aspect-square opacity-90 shrink-0" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="210" cy="210" r="200" fill="none" stroke="#CFA85B" stroke-width="2" opacity="0.16"/>
+              <circle cx="210" cy="210" r="180" fill="none" stroke="#B8934C" stroke-width="24" opacity="0.10"/>
+              <circle cx="210" cy="210" r="158" fill="none" stroke="#F6F0DF" stroke-width="1.5" opacity="0.12"/>
+              <circle cx="210" cy="210" r="126" fill="none" stroke="#CFA85B" stroke-width="1.5" stroke-dasharray="6 8" opacity="0.22"/>
             </svg>
+          </div>
+
+          <!-- Konten Brand Utama -->
+          <div class="relative z-10 flex flex-col items-center text-center">
+            <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/10 backdrop-blur-sm border border-goldBrand/45 text-[11px] font-bold uppercase tracking-widest text-[#F5DEB0] shadow-sm">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5 text-[#CFA85B]"></i>
+              Asisten Digital UMKM F&amp;B
+            </span>
+
+            <div id="hero-emblem-ring" class="mt-5 rounded-full p-2 bg-gradient-to-b from-[#CFA85B]/40 to-[#CFA85B]/10 shadow-2xl shadow-black/50 border border-[#CFA85B]/50 animate-float-emblem">
+              <svg viewBox="0 0 120 120" class="w-full h-full drop-shadow-md" xmlns="http://www.w3.org/2000/svg" aria-label="Logo Resmi Galery Rasa Est. 2025">
+                <circle cx="60" cy="60" r="57" fill="#F6F0DF" stroke="#1F1B16" stroke-width="2.5"/>
+                <circle cx="60" cy="60" r="51" fill="none" stroke="#B8934C" stroke-width="8"/>
+                <circle cx="60" cy="60" r="45" fill="#F6F0DF" stroke="#1F1B16" stroke-width="2"/>
+                <text x="60" y="55" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-style="italic" font-size="22" fill="#FFFFFF" stroke="#1F1B16" stroke-width="4" paint-order="stroke">Galery</text>
+                <text x="60" y="76" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-style="italic" font-size="20" fill="#FFFFFF" stroke="#1F1B16" stroke-width="3.6" paint-order="stroke">Rasa</text>
+                <path d="M 30 85 Q 60 79 90 85" fill="none" stroke="#1F1B16" stroke-width="2" stroke-linecap="round"/>
+                <text x="60" y="96" text-anchor="middle" font-family="monospace" font-weight="700" font-size="8.5" fill="#1F1B16" letter-spacing="0.8">EST. 2025</text>
+              </svg>
+            </div>
+
+            <h2 id="hero-brand-heading" class="mt-5 font-extrabold tracking-tight text-[#F7F2E7] leading-none">
+              Galery Rasa
+            </h2>
+            <p class="mt-2 text-xs font-semibold tracking-[0.22em] uppercase text-[#CFA85B]">
+              EST. 2025
+            </p>
           </div>
         </div>
 
-        <!-- Kartu Motivasi & Tombol Klik Beranda -->
-        <div class="w-full rounded-3xl bg-cardWhite/88 backdrop-blur-md border border-goldBrand/35 shadow-xl shadow-black/5 p-6 text-center space-y-4">
-          <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-espresso leading-snug">
-            Usaha Besar Dimulai dari Catatan yang Rapi &amp; Langkah yang Berani
-          </h1>
+        <!-- Panel Aksi Solid (Bawah di HP, Kanan 50% di Website) -->
+        <div id="hero-action-panel">
+          <div id="hero-action-card" class="space-y-5">
+            <div class="space-y-2.5 text-center lg:text-left">
+              <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-goldTint text-goldDark text-[11px] font-bold uppercase tracking-wider">
+                <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+                Portal Operasional &amp; Katalog
+              </div>
+              <h1 id="hero-headline" class="font-extrabold tracking-tight text-espresso">
+                Usaha Besar Dimulai dari Catatan yang Rapi &amp; Langkah yang Berani
+              </h1>
+            </div>
 
-          <button
-            id="btn-hero-enter"
-            type="button"
-            onclick="openRoleGateModal()"
-            class="dark-keep-espresso w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-[#241C14] to-[#120D09] hover:opacity-95 text-[#F8E7BD] text-sm font-extrabold shadow-lg shadow-black/15 flex items-center justify-center gap-2 transition active:scale-[0.98]"
-          >
-            <span>Klik Beranda</span>
-            <i data-lucide="arrow-right" class="w-4 h-4"></i>
-          </button>
+            <div class="space-y-3 pt-1">
+              <button
+                id="btn-hero-enter"
+                type="button"
+                onclick="openRoleGateModal()"
+                class="dark-keep-espresso w-full py-4 px-6 rounded-2xl bg-[#1F1B16] hover:bg-stone-800 text-[#F8E7BD] text-sm sm:text-base font-extrabold shadow-lg shadow-black/15 flex items-center justify-center gap-2.5 transition active:scale-[0.98]"
+              >
+                <span>Klik Beranda</span>
+                <i data-lucide="arrow-right" class="w-4 h-4"></i>
+              </button>
 
-          <p class="text-[11px] font-medium text-mutedText">
-            Terproteksi RLS &bull; Khusus Owner, Developer &amp; Katalog Publik
-          </p>
+              <div class="flex items-center justify-center gap-2 pt-2 border-t border-borderWarm text-[11px] font-semibold text-mutedText text-center">
+                <i data-lucide="lock" class="w-3.5 h-3.5 text-goldDark shrink-0"></i>
+                <span>Terproteksi RLS &bull; Khusus Owner, Developer &amp; Katalog Publik</span>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -602,23 +765,26 @@
         </div>
       </div>
 
-      <!-- Kerangka transisi kembali menuju Layar Depan (Hero) -->
-      <div id="skeleton-for-hero" class="hidden flex-1 flex flex-col items-center justify-center px-5 py-8 h-full">
-        <div class="w-full max-w-[380px] mx-auto flex flex-col items-center justify-center gap-7">
-          <div class="flex flex-col items-center space-y-4">
-            <div class="w-44 h-6 rounded-full skeleton-block"></div>
-            <div class="w-36 h-36 rounded-full p-2 border border-borderWarm bg-cardWhite/60 flex items-center justify-center">
+      <!-- Kerangka transisi kembali menuju Layar Depan (Hero 2-Panel Solid) -->
+      <div id="skeleton-for-hero" class="hidden flex-1 w-full h-full">
+        <div id="skeleton-hero-grid">
+          <div id="skeleton-hero-visual" class="space-y-5">
+            <div class="w-48 h-7 rounded-full skeleton-block"></div>
+            <div class="w-36 h-36 lg:w-48 lg:h-48 rounded-full p-2.5 border border-borderWarm bg-cardWhite/40 flex items-center justify-center">
               <div class="w-full h-full rounded-full skeleton-block"></div>
             </div>
+            <div class="w-36 h-6 rounded-xl skeleton-block"></div>
           </div>
-
-          <div class="w-full rounded-3xl border border-borderWarm bg-cardWhite p-5 space-y-4">
-            <div class="space-y-2 flex flex-col items-center">
-              <div class="w-5/6 h-4 rounded-full skeleton-block"></div>
-              <div class="w-2/3 h-4 rounded-full skeleton-block"></div>
+          <div id="skeleton-hero-action">
+            <div class="w-full max-w-[460px] rounded-3xl border border-borderWarm bg-cardWhite p-6 lg:p-10 space-y-5">
+              <div class="w-44 h-6 rounded-lg skeleton-block"></div>
+              <div class="space-y-2.5">
+                <div class="w-full h-5 rounded-full skeleton-block"></div>
+                <div class="w-4/5 h-5 rounded-full skeleton-block"></div>
+              </div>
+              <div class="w-full h-14 rounded-2xl skeleton-block"></div>
+              <div class="w-56 h-3 mx-auto rounded-full skeleton-block"></div>
             </div>
-            <div class="w-full h-12 rounded-2xl skeleton-block"></div>
-            <div class="w-48 h-2.5 mx-auto rounded-full skeleton-block"></div>
           </div>
         </div>
       </div>
@@ -771,36 +937,36 @@
   </div>
 
   <!-- ==================== MODAL: GERBANG PILIHAN PERAN & PIN (DARI HERO) ==================== -->
-  <div id="modal-role-gate" class="gr-modal-backdrop fixed inset-0 z-50 hidden items-end justify-center bg-black/60 backdrop-blur-xs">
-    <div class="gr-modal-sheet bg-cardWhite border border-borderWarm rounded-t-3xl w-full max-w-[430px] p-5 shadow-2xl animate-fade-up space-y-4">
+  <div id="modal-role-gate" class="gr-modal-backdrop fixed inset-0 z-50 hidden items-end justify-center bg-black/65 backdrop-blur-xs">
+    <div class="gr-modal-sheet bg-cardWhite border border-borderWarm rounded-t-3xl w-full max-w-[430px] p-6 shadow-2xl animate-fade-up space-y-4">
       <div class="flex items-start justify-between gap-3">
         <div>
-          <span class="px-2 py-0.5 rounded-md bg-goldTint text-goldDark text-[10px] font-bold uppercase tracking-wider">Gerbang Akses</span>
-          <h3 class="text-base font-extrabold text-espresso mt-1">Pilih Akses Masuk</h3>
-          <p class="text-[11px] text-mutedText">Pilih peranmu sebelum masuk ke Dashboard Galery Rasa.</p>
+          <span class="px-2.5 py-0.5 rounded-md bg-goldTint text-goldDark text-[10px] font-bold uppercase tracking-wider">Gerbang Keamanan</span>
+          <h3 class="text-lg font-extrabold text-espresso mt-1">Masuk Sebagai Siapa?</h3>
+          <p class="text-xs text-mutedText">Pilih peranmu sebelum masuk ke Dashboard Galery Rasa.</p>
         </div>
-        <button type="button" onclick="closeModal('modal-role-gate')" class="p-1.5 rounded-xl bg-creamBg text-mutedText hover:text-espresso">
+        <button type="button" onclick="closeModal('modal-role-gate')" class="p-2 rounded-xl bg-creamBg text-mutedText hover:text-espresso transition">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
 
       <!-- Langkah 1: Pilih Peran -->
-      <div id="role-gate-choices" class="space-y-2.5">
+      <div id="role-gate-choices" class="space-y-3">
         <button
           type="button"
           onclick="showOwnerPinStep()"
-          class="w-full p-4 rounded-2xl bg-creamBg hover:bg-goldTint border border-borderWarm text-left flex items-center justify-between gap-3 transition group"
+          class="w-full p-4 rounded-2xl bg-[#1F1B16] hover:bg-stone-800 border border-goldBrand/40 text-left flex items-center justify-between gap-3 transition group shadow-md"
         >
-          <div class="flex items-center gap-3 min-w-0">
-            <div class="w-11 h-11 rounded-2xl bg-[#1F1B16] text-goldBrand flex items-center justify-center shrink-0">
+          <div class="flex items-center gap-3.5 min-w-0">
+            <div class="w-11 h-11 rounded-2xl bg-white/10 text-[#CFA85B] flex items-center justify-center shrink-0 border border-white/10">
               <i data-lucide="shield-check" class="w-5 h-5"></i>
             </div>
             <div class="min-w-0">
-              <p class="text-sm font-extrabold text-espresso">Owner / Developer</p>
-              <p class="text-[11px] text-mutedText">Akses penuh Saldo, S.O, Belanja, HPP, Katalog &amp; Branding (Wajib PIN)</p>
+              <p class="text-sm font-extrabold text-[#F7F2E7]">Owner / Developer</p>
+              <p class="text-xs text-amber-100/75 mt-0.5">Akses penuh Saldo, S.O, Belanja, HPP, Katalog &amp; Branding</p>
             </div>
           </div>
-          <i data-lucide="chevron-right" class="w-4 h-4 text-goldDark shrink-0 group-hover:translate-x-0.5 transition"></i>
+          <span class="px-2.5 py-1 rounded-lg bg-goldBrand text-white text-[10px] font-extrabold uppercase shrink-0">PIN</span>
         </button>
 
         <button
@@ -808,16 +974,16 @@
           onclick="enterAsViewer()"
           class="w-full p-4 rounded-2xl bg-creamBg hover:bg-goldTint border border-borderWarm text-left flex items-center justify-between gap-3 transition group"
         >
-          <div class="flex items-center gap-3 min-w-0">
-            <div class="w-11 h-11 rounded-2xl bg-goldTint text-goldDark flex items-center justify-center shrink-0">
+          <div class="flex items-center gap-3.5 min-w-0">
+            <div class="w-11 h-11 rounded-2xl bg-goldTint text-goldDark flex items-center justify-center shrink-0 border border-goldBrand/30">
               <i data-lucide="eye" class="w-5 h-5"></i>
             </div>
             <div class="min-w-0">
               <p class="text-sm font-extrabold text-espresso">Viewers</p>
-              <p class="text-[11px] text-mutedText">Beranda terbatas, Katalog Menu Publik &amp; permintaan akses terbatas</p>
+              <p class="text-xs text-mutedText mt-0.5">Beranda terbatas, Katalog Menu Publik &amp; opsi minta akses</p>
             </div>
           </div>
-          <i data-lucide="chevron-right" class="w-4 h-4 text-mutedText shrink-0 group-hover:translate-x-0.5 transition"></i>
+          <i data-lucide="chevron-right" class="w-5 h-5 text-mutedText shrink-0 group-hover:translate-x-0.5 transition"></i>
         </button>
       </div>
 
@@ -1376,8 +1542,8 @@
       const statusEl = document.getElementById('preview-mode-status');
 
       if (btnMob && btnDesk) {
-        const activeCls = 'px-3 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1.5 bg-goldBrand text-white shadow-xs transition';
-        const idleCls = 'px-3 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1.5 text-mutedText hover:text-espresso transition';
+        const activeCls = 'px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 bg-goldBrand text-white shadow-xs transition';
+        const idleCls = 'px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 text-mutedText hover:text-espresso transition';
         btnMob.className = m === 'mobile' ? activeCls : idleCls;
         btnDesk.className = m === 'desktop' ? activeCls : idleCls;
       }
