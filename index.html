@@ -4,10 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Galery Rasa — Asisten Digital UMKM F&amp;B</title>
-  <meta name="description" content="Sistem manajemen bisnis F&B Galery Rasa: Saldo Multi-Wallet, Stock Opname, Belanja, Kalkulator HPP, Katalog Menu Publik, dan Branding." />
+  <meta name="description" content="Sistem manajemen bisnis F&B Galery Rasa terhubung Supabase: Saldo Multi-Wallet, Stock Opname, Belanja & Nota, Kalkulator HPP, Katalog Menu Publik WhatsApp, dan Branding." />
   <meta name="theme-color" content="#231811" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Galery Rasa" />
+
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
@@ -53,6 +56,8 @@
       --border-soft: rgba(197, 155, 71, 0.28);
       --text-main: #231811;
       --text-muted: #705D4B;
+      --skel-a: #E8DEC8;
+      --skel-b: #F7F1E2;
     }
 
     html.dark {
@@ -62,6 +67,8 @@
       --border-soft: rgba(214, 173, 96, 0.22);
       --text-main: #F6F0DF;
       --text-muted: #B6A492;
+      --skel-a: #291E17;
+      --skel-b: #3A2B21;
     }
 
     * {
@@ -151,12 +158,12 @@
     .hero-visual-panel {
       position: relative;
       flex: 1 1 46%;
-      min-height: 310px;
+      min-height: 300px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 2.25rem 1.5rem 2.75rem;
+      padding: calc(2rem + env(safe-area-inset-top, 0px)) 1.5rem 2.75rem;
       background: radial-gradient(circle at 50% 40%, #3A271B 0%, #231811 58%, #150E09 100%);
       overflow: hidden;
     }
@@ -172,7 +179,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 2rem 1.5rem 2.5rem;
+      padding: 2rem 1.5rem calc(2.25rem + env(safe-area-inset-bottom, 0px));
     }
 
     @media (min-width: 1024px) {
@@ -184,6 +191,7 @@
         flex: 1 1 50%;
         min-height: 100dvh;
         padding: 3.5rem;
+        border-right: 2px solid rgba(197, 155, 71, 0.25);
       }
       .hero-action-panel {
         flex: 1 1 50%;
@@ -248,34 +256,36 @@
       color: #E5C170;
     }
 
-    /* Skeleton pulse */
-    @keyframes shimmer {
-      0% { opacity: 0.45; }
-      50% { opacity: 0.85; }
-      100% { opacity: 0.45; }
+    /* Animasi Skeleton Shimmer (Hero <-> Beranda) */
+    @keyframes skelShimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
     }
     .gr-skeleton {
-      animation: shimmer 1.2s ease-in-out infinite;
-      background: rgba(197, 155, 71, 0.18);
+      background: linear-gradient(90deg, var(--skel-a) 25%, var(--skel-b) 50%, var(--skel-a) 75%);
+      background-size: 200% 100%;
+      animation: skelShimmer 1.25s ease-in-out infinite;
       border-radius: 0.9rem;
     }
 
-    /* Safe area bottom padding for mobile */
-    .pb-safe {
-      padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.35rem);
+    /* Animasi Transisi Maju-Mundur Antar Tab */
+    @keyframes slideInRight {
+      from { opacity: 0; transform: translateX(18px); }
+      to { opacity: 1; transform: translateX(0); }
     }
-
-    .main-bottom-pad {
-      padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 5.75rem);
+    @keyframes slideInLeft {
+      from { opacity: 0; transform: translateX(-18px); }
+      to { opacity: 1; transform: translateX(0); }
     }
+    .view-slide-right { animation: slideInRight 0.22s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .view-slide-left { animation: slideInLeft 0.22s cubic-bezier(0.22, 1, 0.36, 1) both; }
 
+    .pb-safe { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.35rem); }
+    .main-bottom-pad { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 5.75rem); }
     @media (min-width: 1024px) {
-      .main-bottom-pad {
-        padding-bottom: 2.5rem;
-      }
+      .main-bottom-pad { padding-bottom: 2.5rem; }
     }
 
-    /* Custom subtle scrollbar */
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: rgba(197, 155, 71, 0.35); border-radius: 999px; }
@@ -284,12 +294,10 @@
 <body>
 
   <!-- ====================================================================== -->
-  <!-- 1. HERO FRONT SCREEN (2-PANEL SOLID ADAPTIF)                           -->
+  <!-- 1. HERO FRONT SCREEN (2-PANEL SOLID ADAPTIF HP & WEBSITE)              -->
   <!-- ====================================================================== -->
   <section id="hero-front-screen">
-    <!-- Left (Desktop) / Top (Mobile): Solid Espresso Brand Panel -->
     <div class="hero-visual-panel">
-      <!-- Subtle circular rings -->
       <div class="pointer-events-none absolute inset-0 flex items-center justify-center opacity-20">
         <div class="w-[340px] h-[340px] lg:w-[460px] lg:h-[460px] rounded-full border-[10px] border-gold/40 flex items-center justify-center">
           <div class="w-[290px] h-[290px] lg:w-[400px] lg:h-[400px] rounded-full border border-dashed border-gold/50"></div>
@@ -315,13 +323,12 @@
 
         <div class="max-w-xs lg:max-w-sm">
           <p class="text-sm lg:text-base text-[#E6D7BE] font-medium leading-relaxed">
-            Kelola saldo multi-wallet, stok bahan, belanja nota, kalkulator HPP, dan katalog menu dalam satu sistem cloud terintegrasi.
+            Kelola saldo multi-wallet, stock opname, belanja nota, kalkulator HPP, dan katalog menu dalam satu sistem cloud terintegrasi.
           </p>
         </div>
       </div>
     </div>
 
-    <!-- Right (Desktop) / Bottom (Mobile): Solid Action Panel -->
     <div class="hero-action-panel">
       <div class="w-full max-w-md space-y-6">
         <div id="hero-config-warning" class="hidden p-3.5 rounded-2xl bg-amber-100 dark:bg-amber-950/60 border border-amber-400/60 text-amber-950 dark:text-amber-200 text-xs leading-relaxed">
@@ -377,25 +384,88 @@
   </section>
 
   <!-- ====================================================================== -->
-  <!-- 2. SKELETON TRANSITION OVERLAY                                         -->
+  <!-- 2. PEMUAT KERANGKA (SKELETON LOADER: HERO <-> DASHBOARD BERANDA)       -->
   <!-- ====================================================================== -->
-  <div id="skeleton-overlay" class="hidden fixed inset-0 z-50 bg-[var(--bg-main)] flex items-center justify-center p-6">
-    <div class="w-full max-w-2xl space-y-5">
-      <div class="flex items-center gap-3">
-        <div class="w-12 h-12 rounded-full gr-skeleton"></div>
-        <div class="space-y-2 flex-1">
-          <div class="h-4 w-44 gr-skeleton"></div>
-          <div class="h-3 w-64 gr-skeleton"></div>
+  <div id="skeleton-overlay" class="hidden fixed inset-0 z-50 bg-[var(--bg-main)] flex flex-col overflow-hidden">
+    <!-- Skeleton menuju Dashboard -->
+    <div id="skeleton-for-dashboard" class="hidden flex-1 flex flex-col lg:flex-row w-full h-full">
+      <div class="hidden lg:flex flex-col justify-between w-[276px] shrink-0 border-r border-[var(--border-soft)] bg-[var(--bg-card)] p-5">
+        <div class="space-y-6">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-full gr-skeleton shrink-0"></div>
+            <div class="space-y-2 flex-1">
+              <div class="h-3.5 w-28 gr-skeleton"></div>
+              <div class="h-2.5 w-32 gr-skeleton"></div>
+            </div>
+          </div>
+          <div class="space-y-2.5">
+            <div class="h-10 gr-skeleton"></div>
+            <div class="h-10 gr-skeleton"></div>
+            <div class="h-10 gr-skeleton"></div>
+            <div class="h-10 gr-skeleton"></div>
+            <div class="h-10 gr-skeleton"></div>
+            <div class="h-10 gr-skeleton"></div>
+          </div>
+        </div>
+        <div class="h-24 gr-skeleton"></div>
+      </div>
+
+      <div class="flex-1 flex flex-col justify-between min-w-0">
+        <div>
+          <div class="px-4 lg:px-8 h-16 border-b border-[var(--border-soft)] bg-[var(--bg-card)] flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-full gr-skeleton lg:hidden"></div>
+              <div class="space-y-1.5">
+                <div class="h-4 w-36 gr-skeleton"></div>
+                <div class="h-2.5 w-48 gr-skeleton"></div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <div class="h-8 w-20 rounded-full gr-skeleton"></div>
+              <div class="h-8 w-8 gr-skeleton"></div>
+              <div class="h-8 w-8 gr-skeleton"></div>
+            </div>
+          </div>
+
+          <div class="p-4 lg:p-8 space-y-5">
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+              <div class="h-24 gr-skeleton"></div>
+              <div class="h-24 gr-skeleton"></div>
+              <div class="h-24 gr-skeleton"></div>
+              <div class="h-24 gr-skeleton"></div>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              <div class="lg:col-span-5 h-56 gr-skeleton"></div>
+              <div class="lg:col-span-7 h-56 gr-skeleton"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:hidden h-16 px-3 border-t border-[var(--border-soft)] bg-[var(--bg-card)] grid grid-cols-5 items-center gap-2 pb-safe">
+          <div class="h-9 gr-skeleton"></div>
+          <div class="h-9 gr-skeleton"></div>
+          <div class="h-9 gr-skeleton"></div>
+          <div class="h-9 gr-skeleton"></div>
+          <div class="h-9 gr-skeleton"></div>
         </div>
       </div>
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div class="h-24 gr-skeleton"></div>
-        <div class="h-24 gr-skeleton"></div>
-        <div class="h-24 gr-skeleton"></div>
-        <div class="h-24 gr-skeleton"></div>
+    </div>
+
+    <!-- Skeleton kembali ke Hero -->
+    <div id="skeleton-for-hero" class="hidden flex-1 flex flex-col lg:flex-row w-full h-full">
+      <div class="flex-1 bg-[var(--bg-soft)] flex flex-col items-center justify-center p-8 gap-5">
+        <div class="h-7 w-48 rounded-full gr-skeleton"></div>
+        <div class="w-40 h-40 lg:w-48 lg:h-48 rounded-full gr-skeleton"></div>
+        <div class="h-4 w-64 gr-skeleton"></div>
       </div>
-      <div class="h-48 gr-skeleton"></div>
-      <p class="text-center text-xs font-semibold text-[var(--text-muted)]">Menyinkronkan data Galery Rasa dari cloud...</p>
+      <div class="flex-1 bg-[var(--bg-main)] flex items-center justify-center p-8">
+        <div class="w-full max-w-md space-y-4">
+          <div class="h-4 w-44 gr-skeleton"></div>
+          <div class="h-8 w-full gr-skeleton"></div>
+          <div class="h-8 w-3/4 gr-skeleton"></div>
+          <div class="h-14 w-full gr-skeleton mt-4"></div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -406,7 +476,6 @@
     <!-- Desktop Left Sidebar -->
     <aside class="hidden lg:flex lg:flex-col w-[276px] shrink-0 sticky top-0 h-[100dvh] bg-[var(--bg-card)] border-r border-[var(--border-soft)] p-5 justify-between">
       <div class="space-y-6">
-        <!-- Brand Header -->
         <div class="flex items-center gap-3 px-1">
           <img src="./icon-192.png" onerror="this.style.display='none'" alt="Galery Rasa" class="w-11 h-11 rounded-full border-2 border-gold object-cover" />
           <div>
@@ -415,7 +484,6 @@
           </div>
         </div>
 
-        <!-- Navigation Menu -->
         <nav class="space-y-1.5" aria-label="Navigasi Utama">
           <button type="button" data-nav="beranda" onclick="navigateTo('beranda')" class="sidebar-btn">
             <span class="flex items-center gap-2.5"><i data-lucide="layout-dashboard" class="w-4 h-4"></i> Beranda &amp; Saldo</span>
@@ -443,7 +511,6 @@
         </nav>
       </div>
 
-      <!-- Bottom Sidebar Saldo / Viewer Box -->
       <div class="space-y-3">
         <div id="sidebar-balance-card" class="p-4 rounded-2xl bg-[var(--bg-soft)] border border-[var(--border-soft)]">
           <div class="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">Saldo Bisnis Aktif</div>
@@ -463,7 +530,6 @@
       <!-- Sticky Top Header -->
       <header class="sticky top-0 z-30 bg-[var(--bg-card)]/95 backdrop-blur-md border-b border-[var(--border-soft)] px-4 lg:px-8 py-3.5">
         <div class="flex items-center justify-between gap-3">
-          <!-- Left: Mobile brand / Desktop Page Title -->
           <div class="flex items-center gap-3 min-w-0">
             <img src="./icon-192.png" onerror="this.style.display='none'" alt="Logo" class="w-9 h-9 rounded-full border border-gold lg:hidden shrink-0" />
             <div class="min-w-0">
@@ -472,18 +538,17 @@
             </div>
           </div>
 
-          <!-- Right Actions -->
           <div class="flex items-center gap-1.5 lg:gap-2 shrink-0">
-            <button id="header-role-pill" type="button" onclick="openRoleGateModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border border-[var(--border-soft)] bg-[var(--bg-soft)]">
+            <div id="header-role-pill" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border border-[var(--border-soft)] bg-[var(--bg-soft)] select-none">
               <span id="header-role-dot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
               <span id="header-role-text">Viewers</span>
-            </button>
+            </div>
 
             <button type="button" onclick="returnToHero()" title="Kembali ke Layar Depan" class="p-2 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-soft)] hover:opacity-80">
               <i data-lucide="arrow-left" class="w-4 h-4"></i>
             </button>
 
-            <button type="button" onclick="syncAllData(true)" title="Sinkronkan Data Cloud" class="p-2 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-soft)] hover:opacity-80">
+            <button type="button" onclick="syncAllData(true)" title="Refresh &amp; Sinkron Cloud" class="p-2 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-soft)] hover:opacity-80">
               <i id="sync-icon" data-lucide="refresh-cw" class="w-4 h-4"></i>
             </button>
 
@@ -515,11 +580,8 @@
       <!-- Main Views Container -->
       <main class="flex-1 px-4 lg:px-8 py-5 main-bottom-pad space-y-6">
 
-        <!-- ================================================================ -->
-        <!-- VIEW: BERANDA & SALDO MULTI-WALLET                               -->
-        <!-- ================================================================ -->
+        <!-- VIEW: BERANDA & SALDO MULTI-WALLET -->
         <section id="view-beranda" class="view-panel space-y-6">
-          <!-- KPI Row -->
           <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 lg:gap-5">
             <div class="gr-card p-4 lg:p-5">
               <div class="flex items-center justify-between text-xs font-bold text-[var(--text-muted)]">
@@ -558,7 +620,6 @@
             </div>
           </div>
 
-          <!-- Quick shortcut for Mobile Branding + Pending Requests -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 lg:hidden">
             <button type="button" onclick="navigateTo('branding')" class="gr-card p-4 flex items-center justify-between text-left">
               <div class="flex items-center gap-3">
@@ -573,7 +634,7 @@
               <i data-lucide="chevron-right" class="w-4 h-4 text-[var(--text-muted)]"></i>
             </button>
 
-            <button type="button" onclick="openSettingsModal('akses')" class="gr-card p-4 flex items-center justify-between text-left">
+            <button type="button" onclick="openSettingsModal()" class="gr-card p-4 flex items-center justify-between text-left">
               <div class="flex items-center gap-3">
                 <div class="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 flex items-center justify-center">
                   <i data-lucide="users" class="w-5 h-5"></i>
@@ -587,9 +648,7 @@
             </button>
           </div>
 
-          <!-- Wallets & Mutasi Grid -->
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <!-- Wallets Column -->
             <div class="lg:col-span-5 gr-card p-5 space-y-4">
               <div class="flex items-center justify-between gap-2">
                 <div>
@@ -603,7 +662,6 @@
               <div id="wallets-list" class="space-y-2.5"></div>
             </div>
 
-            <!-- Transactions Column -->
             <div class="lg:col-span-7 gr-card p-5 space-y-4">
               <div class="flex items-center justify-between gap-2">
                 <div>
@@ -619,9 +677,7 @@
           </div>
         </section>
 
-        <!-- ================================================================ -->
-        <!-- VIEW: STOCK OPNAME (S.O)                                         -->
-        <!-- ================================================================ -->
+        <!-- VIEW: STOCK OPNAME (S.O) -->
         <section id="view-so" class="view-panel hidden space-y-6">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -639,7 +695,6 @@
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <!-- Master Inventory -->
             <div class="lg:col-span-7 gr-card p-5 space-y-4">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <h4 class="font-bold text-sm">Daftar Stok Bahan (<span id="inventory-count">0</span>)</h4>
@@ -648,7 +703,6 @@
               <div id="inventory-list" class="space-y-2.5"></div>
             </div>
 
-            <!-- Riwayat S.O -->
             <div class="lg:col-span-5 gr-card p-5 space-y-4">
               <h4 class="font-bold text-sm">Riwayat Stock Opname &amp; Selisih</h4>
               <div id="so-history-list" class="space-y-2.5 max-h-[520px] overflow-y-auto pr-1"></div>
@@ -656,9 +710,7 @@
           </div>
         </section>
 
-        <!-- ================================================================ -->
-        <!-- VIEW: BELANJA & NOTA                                             -->
-        <!-- ================================================================ -->
+        <!-- VIEW: BELANJA & NOTA -->
         <section id="view-belanja" class="view-panel hidden space-y-6">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -673,9 +725,7 @@
           <div id="purchases-list" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
         </section>
 
-        <!-- ================================================================ -->
-        <!-- VIEW: KALKULATOR HPP                                             -->
-        <!-- ================================================================ -->
+        <!-- VIEW: KALKULATOR HPP -->
         <section id="view-hpp" class="view-panel hidden space-y-6">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -690,9 +740,7 @@
           <div id="hpp-list" class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4"></div>
         </section>
 
-        <!-- ================================================================ -->
-        <!-- VIEW: KATALOG MENU PUBLIK                                        -->
-        <!-- ================================================================ -->
+        <!-- VIEW: KATALOG MENU PUBLIK -->
         <section id="view-katalog" class="view-panel hidden space-y-5">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -711,7 +759,6 @@
 
           <div id="catalog-wa-status" class="p-3.5 rounded-2xl bg-[var(--bg-soft)] border border-[var(--border-soft)] text-xs flex flex-wrap items-center justify-between gap-2"></div>
 
-          <!-- Filter & Search -->
           <div class="flex flex-col sm:flex-row gap-3 sm:items-center justify-between">
             <div id="catalog-category-pills" class="flex items-center gap-2 overflow-x-auto pb-1"></div>
             <input id="catalog-search-input" type="text" oninput="renderCatalog()" placeholder="Cari menu makanan ringan Galery Rasa..." class="gr-input sm:w-72 !py-2 !text-xs" />
@@ -720,9 +767,7 @@
           <div id="catalog-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4"></div>
         </section>
 
-        <!-- ================================================================ -->
-        <!-- VIEW: BRANDING & COPYWRITING                                     -->
-        <!-- ================================================================ -->
+        <!-- VIEW: BRANDING & COPYWRITING -->
         <section id="view-branding" class="view-panel hidden space-y-6">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -735,7 +780,6 @@
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            <!-- Brand Kit Form -->
             <form id="brand-kit-form" onsubmit="saveBrandKit(event)" class="lg:col-span-5 gr-card p-5 space-y-4">
               <div class="flex items-center justify-between">
                 <h4 class="font-extrabold text-sm">Panduan Brand Kit</h4>
@@ -770,7 +814,6 @@
               <button type="submit" class="gr-btn-primary w-full py-2.5 text-xs">Simpan Panduan Brand Kit</button>
             </form>
 
-            <!-- Copywriting Bank -->
             <div class="lg:col-span-7 space-y-3">
               <div class="flex items-center justify-between">
                 <h4 class="font-extrabold text-sm">Bank Copywriting Siap Pakai (<span id="copywriting-count">0</span>)</h4>
@@ -835,8 +878,8 @@
   <script>
     // =========================================================================
     // KONFIGURASI SUPABASE GALERY RASA
-    // PENTING: Tempel Anon / Publishable Key dari Supabase Dashboard -> Connect
-    // / Project Settings -> API agar Viewers di HP mana pun langsung terhubung!
+    // PENTING: Ganti DEFAULT_SUPABASE_ANON_KEY dengan Anon / Publishable Key
+    // dari Supabase Dashboard -> Connect / Project Settings -> API Keys!
     // =========================================================================
     const DEFAULT_SUPABASE_URL = 'https://oxbinbnaoattnruryiuc.supabase.co';
     const DEFAULT_SUPABASE_ANON_KEY = 'TEMPEL_ANON_PUBLIC_KEY_DI_SINI';
@@ -844,15 +887,17 @@
     const LS_URL_KEY = 'gr_supabase_url';
     const LS_ANON_KEY = 'gr_supabase_anon_key';
     const LS_THEME_KEY = 'gr_theme_mode';
+    const TAB_ORDER = ['beranda', 'so', 'belanja', 'hpp', 'katalog', 'branding'];
 
     let supabaseClient = null;
     let deferredInstallPrompt = null;
 
     const state = {
-      role: 'viewer', // 'owner' | 'developer' | 'viewer'
+      role: 'viewer',
       user: null,
       profile: null,
       activeTab: 'katalog',
+      prevTab: 'katalog',
       catalogCategory: 'Semua',
       businessInfo: { business_name: 'Galery Rasa', whatsapp_number: '', default_margin_pct: 35 },
       wallets: [],
@@ -994,6 +1039,17 @@
       }
     }
 
+    function showSkeleton(mode) {
+      const overlay = document.getElementById('skeleton-overlay');
+      document.getElementById('skeleton-for-dashboard').classList.toggle('hidden', mode !== 'dashboard');
+      document.getElementById('skeleton-for-hero').classList.toggle('hidden', mode !== 'hero');
+      overlay.classList.remove('hidden');
+    }
+
+    function hideSkeleton() {
+      document.getElementById('skeleton-overlay').classList.add('hidden');
+    }
+
     // =========================================================================
     // AUTHENTICATION & ROLE GATE
     // =========================================================================
@@ -1117,7 +1173,6 @@
         const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
         if (error) throw new Error(error.message === 'Invalid login credentials' ? 'Email atau password salah.' : error.message);
 
-        // Verify role in user_roles table
         const { data: roleRow, error: roleErr } = await supabaseClient
           .from('user_roles')
           .select('*')
@@ -1177,23 +1232,26 @@
     }
 
     function returnToHero() {
-      document.getElementById('app-shell').classList.add('hidden');
-      document.getElementById('hero-front-screen').classList.remove('hidden');
-      checkExistingSession();
+      showSkeleton('hero');
+      setTimeout(() => {
+        document.getElementById('app-shell').classList.add('hidden');
+        document.getElementById('hero-front-screen').classList.remove('hidden');
+        checkExistingSession();
+        setTimeout(hideSkeleton, 220);
+      }, 220);
     }
 
     async function enterApp(initialTab) {
       document.getElementById('hero-front-screen').classList.add('hidden');
-      document.getElementById('skeleton-overlay').classList.remove('hidden');
+      showSkeleton('dashboard');
 
       updateRoleUI();
       await syncAllData(false);
 
-      document.getElementById('skeleton-overlay').classList.add('hidden');
       document.getElementById('app-shell').classList.remove('hidden');
-
       const targetTab = isInternal() ? (initialTab || 'beranda') : 'katalog';
-      navigateTo(targetTab);
+      navigateTo(targetTab, false);
+      setTimeout(hideSkeleton, 180);
     }
 
     function updateRoleUI() {
@@ -1215,7 +1273,7 @@
       });
     }
 
-    function navigateTo(tab) {
+    function navigateTo(tab, animate = true) {
       const lockedTabs = ['beranda', 'so', 'belanja', 'hpp', 'branding'];
       if (!isInternal() && lockedTabs.includes(tab)) {
         showToast('Fitur terkunci RLS. Login sebagai Owner/Developer untuk membuka.', 'error');
@@ -1223,10 +1281,26 @@
         return;
       }
 
+      const oldIdx = TAB_ORDER.indexOf(state.activeTab);
+      const newIdx = TAB_ORDER.indexOf(tab);
+      const slideClass = newIdx >= oldIdx ? 'view-slide-right' : 'view-slide-left';
+
+      state.prevTab = state.activeTab;
       state.activeTab = tab;
-      document.querySelectorAll('.view-panel').forEach((p) => p.classList.add('hidden'));
+
+      document.querySelectorAll('.view-panel').forEach((p) => {
+        p.classList.add('hidden');
+        p.classList.remove('view-slide-right', 'view-slide-left');
+      });
+
       const activeEl = document.getElementById('view-' + tab);
-      if (activeEl) activeEl.classList.remove('hidden');
+      if (activeEl) {
+        activeEl.classList.remove('hidden');
+        if (animate && state.prevTab !== tab) {
+          void activeEl.offsetWidth;
+          activeEl.classList.add(slideClass);
+        }
+      }
 
       document.querySelectorAll('[data-nav]').forEach((btn) => {
         btn.classList.toggle('active', btn.dataset.nav === tab);
@@ -1252,7 +1326,6 @@
       if (syncIcon) syncIcon.classList.add('animate-spin');
 
       try {
-        // 1. Public data (always loaded for both Viewers and Owner)
         const [pubInfoRes, catRes] = await Promise.all([
           supabaseClient.from('public_business_info').select('*').maybeSingle(),
           supabaseClient.from('catalog_items').select('*').order('sort_order', { ascending: true }).order('created_at', { ascending: false })
@@ -1264,7 +1337,6 @@
         if (catRes.error) throw catRes.error;
         state.catalogItems = catRes.data || [];
 
-        // 2. Internal data (strictly loaded only when authenticated as Owner/Developer)
         if (isInternal()) {
           const [
             settingsRes,
@@ -1329,7 +1401,7 @@
     }
 
     // =========================================================================
-    // RENDER: BERANDA & SALDO MULTI-WALLET
+    // BERANDA & SALDO MULTI-WALLET
     // =========================================================================
     function renderBeranda() {
       const totalSaldo = state.wallets.reduce((sum, w) => sum + Number(w.balance || 0), 0);
@@ -1358,13 +1430,11 @@
       document.getElementById('kpi-catalog-count').textContent = `${publishedCatalog} menu katalog publik`;
       document.getElementById('mobile-pending-req-label').textContent = `${pendingReqs} menunggu persetujuan`;
 
-      // Sidebar balance card
       document.getElementById('sidebar-total-balance').textContent = fmtRp(totalSaldo);
       document.getElementById('sidebar-wallet-summary').textContent = state.wallets.length
         ? state.wallets.slice(0, 2).map((w) => `${w.name}: ${fmtRp(w.balance)}`).join(' • ')
         : 'Belum ada dompet';
 
-      // Wallets list
       const wList = document.getElementById('wallets-list');
       if (!state.wallets.length) {
         wList.innerHTML = `<div class="p-6 text-center rounded-2xl bg-[var(--bg-soft)] text-xs text-[var(--text-muted)]">Belum ada dompet. Klik <b>+ Dompet</b> untuk menambahkan kas Tunai, Bank, atau E-Wallet.</div>`;
@@ -1376,14 +1446,11 @@
               <div class="font-bold text-sm">${esc(w.name)}</div>
               <span class="inline-block mt-0.5 text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-gold/20 text-goldDark dark:text-gold">${typeLabel[w.wallet_type] || w.wallet_type}</span>
             </div>
-            <div class="text-right">
-              <div class="font-extrabold text-sm">${fmtRp(w.balance)}</div>
-            </div>
+            <div class="text-right font-extrabold text-sm">${fmtRp(w.balance)}</div>
           </div>
         `).join('');
       }
 
-      // Transactions list
       const txList = document.getElementById('transactions-list');
       if (!state.transactions.length) {
         txList.innerHTML = `<div class="p-6 text-center rounded-2xl bg-[var(--bg-soft)] text-xs text-[var(--text-muted)]">Belum ada riwayat mutasi kas.</div>`;
@@ -1525,7 +1592,7 @@
     }
 
     // =========================================================================
-    // RENDER & ACTIONS: STOCK OPNAME (S.O)
+    // STOCK OPNAME (S.O)
     // =========================================================================
     function renderInventory() {
       const q = (document.getElementById('so-search-input')?.value || '').toLowerCase();
@@ -1554,9 +1621,7 @@
               </div>
             </div>
             <div class="flex items-center gap-2.5">
-              <div class="text-right">
-                <div class="font-extrabold text-sm">${fmtNum(item.current_stock)} ${esc(item.unit)}</div>
-              </div>
+              <div class="font-extrabold text-sm">${fmtNum(item.current_stock)} ${esc(item.unit)}</div>
               <button type="button" onclick="openStockOpnameModal('${item.id}')" class="px-2.5 py-1.5 rounded-lg gr-btn-gold text-[11px]">S.O</button>
               <button type="button" onclick="openInventoryModal('${item.id}')" class="p-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-soft)]"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
             </div>
@@ -1619,7 +1684,7 @@
               <input id="inv-min" type="number" step="any" required value="${item?.min_stock ?? 0}" class="gr-input" />
             </div>
             <div class="col-span-2">
-              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Harga Satuan Terakhir (Rp per satuan di atas)</label>
+              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Harga Satuan Terakhir (Rp)</label>
               <input id="inv-price" type="number" step="any" required value="${item?.last_unit_price ?? 0}" class="gr-input" />
             </div>
           </div>
@@ -1667,7 +1732,7 @@
         return openInventoryModal();
       }
       const options = state.inventory.map((i) =>
-        `<option value="${i.id}" data-stock="${i.current_stock}" data-unit="${esc(i.unit)}" ${i.id === preselectId ? 'selected' : ''}>${esc(i.name)} (Sistem: ${fmtNum(i.current_stock)} ${esc(i.unit)})</option>`
+        `<option value="${i.id}" data-stock="${i.current_stock}" ${i.id === preselectId ? 'selected' : ''}>${esc(i.name)} (Sistem: ${fmtNum(i.current_stock)} ${esc(i.unit)})</option>`
       ).join('');
 
       openModal(
@@ -1724,7 +1789,7 @@
     }
 
     // =========================================================================
-    // RENDER & ACTIONS: BELANJA & NOTA (TERKORELASI KE S.O & WALLET)
+    // BELANJA & NOTA (TERKORELASI S.O + WALLET + BUCKET RECEIPTS)
     // =========================================================================
     function renderPurchases() {
       const grid = document.getElementById('purchases-list');
@@ -1882,7 +1947,6 @@
         const supplier = document.getElementById('pur-supplier').value.trim();
         const notes = document.getElementById('pur-notes').value.trim();
 
-        // Optional receipt upload to private bucket 'receipts'
         let receiptPath = '';
         const fileInput = document.getElementById('pur-receipt-file');
         if (fileInput.files && fileInput.files[0]) {
@@ -1894,7 +1958,6 @@
           receiptPath = path;
         }
 
-        // 1. Insert purchase header
         const { data: purchase, error: purErr } = await supabaseClient
           .from('purchases')
           .insert({
@@ -1909,12 +1972,10 @@
           .single();
         if (purErr) throw purErr;
 
-        // 2. Insert purchase_items (SQL trigger automatically updates inventory_items!)
         const itemsPayload = items.map((it) => ({ ...it, purchase_id: purchase.id }));
         const { error: itemsErr } = await supabaseClient.from('purchase_items').insert(itemsPayload);
         if (itemsErr) throw itemsErr;
 
-        // 3. Optional wallet expense deduction
         if (walletId && totalAmount > 0 && document.getElementById('pur-deduct-wallet').checked) {
           const { error: txErr } = await supabaseClient.from('wallet_transactions').insert({
             wallet_id: walletId,
@@ -1947,7 +2008,7 @@
     }
 
     // =========================================================================
-    // RENDER & ACTIONS: KALKULATOR HPP
+    // KALKULATOR HPP
     // =========================================================================
     function renderHpp() {
       const grid = document.getElementById('hpp-list');
@@ -2172,7 +2233,7 @@
     }
 
     // =========================================================================
-    // RENDER & ACTIONS: KATALOG MENU PUBLIK + WHATSAPP BISNIS
+    // KATALOG MENU PUBLIK + WHATSAPP BISNIS
     // =========================================================================
     function renderCatalog() {
       const waRaw = state.businessInfo?.whatsapp_number || '';
@@ -2189,11 +2250,10 @@
       } else {
         waBox.innerHTML = `
           <span class="text-[var(--text-muted)]">Kontak WhatsApp bisnis belum diatur oleh Owner Galery Rasa.</span>
-          ${isInternal() ? `<button type="button" onclick="openSettingsModal('bisnis')" class="font-bold text-goldDark dark:text-gold underline">Atur Nomor WA</button>` : ''}
+          ${isInternal() ? `<button type="button" onclick="openSettingsModal()" class="font-bold text-goldDark dark:text-gold underline">Atur Nomor WA</button>` : ''}
         `;
       }
 
-      // Categories
       const cats = ['Semua', ...new Set(state.catalogItems.map((c) => c.category || 'Snack'))];
       if (!cats.includes(state.catalogCategory)) state.catalogCategory = 'Semua';
 
@@ -2373,12 +2433,12 @@
     }
 
     function copyCatalogLink() {
-      const url = window.location.origin + window.location.pathname;
-      navigator.clipboard?.writeText(url).then(() => showToast('Link Katalog Galery Rasa disalin!', 'success'));
+      const url = window.location.origin + window.location.pathname + '?mode=katalog';
+      navigator.clipboard?.writeText(url).then(() => showToast('Link Katalog Publik disalin!', 'success'));
     }
 
     // =========================================================================
-    // RENDER & ACTIONS: BRANDING & COPYWRITING
+    // BRANDING & COPYWRITING
     // =========================================================================
     function renderBranding() {
       if (state.brandKit) {
@@ -2543,7 +2603,7 @@
         `
         <form onsubmit="saveSupabaseConfig(event)" class="space-y-4">
           <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs leading-relaxed">
-            Ambil <b>Anon / Publishable Key</b> dari Supabase Dashboard → klik tombol hijau <b>Connect</b> di bagian atas atau <b>Project Settings → API</b>.
+            Ambil <b>Anon / Publishable Key</b> dari Supabase Dashboard → klik tombol hijau <b>Connect</b> di bagian atas atau <b>Project Settings → API Keys</b>.
             <br/><span class="text-[11px] opacity-80">Tips: Tempel juga key yang sama pada variabel <code>DEFAULT_SUPABASE_ANON_KEY</code> di <code>index.html</code> GitHub agar pembeli publik langsung melihat Katalog Menu.</span>
           </div>
           <div>
@@ -2569,7 +2629,6 @@
 
       if (!initSupabase()) return showToast('URL/Key tidak valid.', 'error');
 
-      // Quick connectivity test on public_business_info
       const { error } = await supabaseClient.from('public_business_info').select('business_name').limit(1);
       if (error) {
         showToast('Koneksi gagal: ' + error.message, 'error');
@@ -2583,7 +2642,7 @@
       }
     }
 
-    function openSettingsModal(defaultTab = 'bisnis') {
+    function openSettingsModal() {
       const internal = isInternal();
       const cfg = getSupabaseConfig();
 
@@ -2692,7 +2751,7 @@
       if (error) return showToast('Gagal memperbarui status: ' + error.message, 'error');
       showToast(`Permintaan ditandai ${status}.`, 'success');
       await syncAllData(false);
-      openSettingsModal('akses');
+      openSettingsModal();
     }
 
     // =========================================================================
@@ -2712,9 +2771,9 @@
       document.getElementById('btn-pwa-install-hero')?.classList.add('hidden');
     }
 
-    if ('serviceWorker' in navigator) {
+    if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch((err) => console.warn('SW register:', err));
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
       });
     }
 
@@ -2724,8 +2783,14 @@
     document.addEventListener('DOMContentLoaded', async () => {
       applySavedTheme();
       lucide.createIcons();
-      if (initSupabase()) {
+      const ok = initSupabase();
+      if (ok) {
         await checkExistingSession();
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('mode') === 'katalog') {
+          state.role = 'viewer';
+          await enterApp('katalog');
+        }
       }
     });
   </script>
