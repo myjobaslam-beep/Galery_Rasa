@@ -4,16 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Galery Rasa — Asisten Digital UMKM F&amp;B</title>
-  <meta name="description" content="Sistem manajemen bisnis F&B Galery Rasa terhubung Supabase: Saldo Multi-Wallet, Stock Opname, Belanja & Nota, Kalkulator HPP, Katalog Menu Publik WhatsApp, dan Branding." />
+  <meta name="description" content="Sistem manajemen bisnis F&B Galery Rasa: Saldo Multi-Wallet, Stock Opname, Belanja, Kalkulator HPP, Katalog Menu Publik, dan Branding." />
   <meta name="theme-color" content="#231811" />
-  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Galery Rasa" />
-
   <link rel="manifest" href="./manifest.json" />
-  <link id="app-favicon" rel="icon" type="image/jpeg" href="./Logo.jpeg" />
-  <link id="app-touch-icon" rel="apple-touch-icon" href="./Logo.jpeg" />
+  <link rel="icon" type="image/jpeg" href="./Logo.jpeg" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -56,8 +53,6 @@
       --border-soft: rgba(197, 155, 71, 0.28);
       --text-main: #231811;
       --text-muted: #705D4B;
-      --skel-a: #E8DEC8;
-      --skel-b: #F7F1E2;
     }
 
     html.dark {
@@ -67,13 +62,15 @@
       --border-soft: rgba(214, 173, 96, 0.22);
       --text-main: #F6F0DF;
       --text-muted: #B6A492;
-      --skel-a: #291E17;
-      --skel-b: #3A2B21;
     }
 
     * {
       -webkit-tap-highlight-color: transparent;
       box-sizing: border-box;
+    }
+
+    html, body {
+      overscroll-behavior-y: contain;
     }
 
     body {
@@ -83,17 +80,6 @@
       color: var(--text-main);
       min-height: 100dvh;
       overflow-x: hidden;
-    }
-
-    /* Hanya paksa sembunyi untuk container utama agar tidak bentrok dengan Tailwind lg:flex / sm:inline-flex */
-    #hero-front-screen.hidden,
-    #skeleton-overlay.hidden,
-    #skeleton-for-dashboard.hidden,
-    #skeleton-for-hero.hidden,
-    #app-shell.hidden,
-    #modal-backdrop.hidden,
-    .view-panel.hidden {
-      display: none !important;
     }
 
     .gr-card {
@@ -151,71 +137,18 @@
     .gr-btn-gold:hover { opacity: 0.94; }
     .gr-btn-gold:active { transform: scale(0.98); }
 
-    /* Keypad PIN 6 Angka */
-    .pin-dot {
-      width: 15px;
-      height: 15px;
-      border-radius: 9999px;
-      border: 2px solid rgba(197, 155, 71, 0.55);
-      background: transparent;
-      transition: all 0.16s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    .pin-dot.filled {
-      background: #231811;
-      border-color: #231811;
-      transform: scale(1.15);
-    }
-    html.dark .pin-dot.filled {
-      background: #D8B263;
-      border-color: #D8B263;
-    }
-    .pin-dot.error {
-      background: #DC2626;
-      border-color: #DC2626;
-    }
-
-    .pin-key {
-      height: 54px;
-      border-radius: 1rem;
-      background-color: var(--bg-soft);
-      border: 1px solid var(--border-soft);
-      font-size: 1.25rem;
-      font-weight: 800;
-      color: var(--text-main);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      user-select: none;
-      transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease;
-    }
-    .pin-key:hover {
-      border-color: #C59B47;
-    }
-    .pin-key:active {
-      transform: scale(0.94);
-      background-color: rgba(197, 155, 71, 0.25);
-    }
-
-    @keyframes pinShake {
-      0%, 100% { transform: translateX(0); }
-      20% { transform: translateX(-8px); }
-      40% { transform: translateX(8px); }
-      60% { transform: translateX(-6px); }
-      80% { transform: translateX(6px); }
-    }
-    .pin-shake {
-      animation: pinShake 0.36s ease-in-out;
-    }
-
     /* Hero 2-Panel Solid Layout */
     #hero-front-screen {
       position: fixed;
       inset: 0;
       z-index: 40;
-      display: flex;
-      flex-direction: column;
       background: #1D130D;
       overflow-y: auto;
+    }
+
+    #hero-front-screen:not(.hidden) {
+      display: flex;
+      flex-direction: column;
     }
 
     .hero-visual-panel {
@@ -226,7 +159,7 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: calc(2rem + env(safe-area-inset-top, 0px)) 1.5rem 2.75rem;
+      padding: 2.25rem 1.5rem 2.75rem;
       background: radial-gradient(circle at 50% 40%, #3A271B 0%, #231811 58%, #150E09 100%);
       overflow: hidden;
     }
@@ -242,11 +175,11 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 2rem 1.5rem calc(2.25rem + env(safe-area-inset-bottom, 0px));
+      padding: 2rem 1.5rem 2.5rem;
     }
 
     @media (min-width: 1024px) {
-      #hero-front-screen {
+      #hero-front-screen:not(.hidden) {
         flex-direction: row;
         overflow: hidden;
       }
@@ -254,7 +187,6 @@
         flex: 1 1 50%;
         min-height: 100dvh;
         padding: 3.5rem;
-        border-right: 2px solid rgba(197, 155, 71, 0.25);
       }
       .hero-action-panel {
         flex: 1 1 50%;
@@ -319,36 +251,80 @@
       color: #E5C170;
     }
 
-    /* Animasi Skeleton Shimmer (Hero <-> Beranda) */
-    @keyframes skelShimmer {
-      0% { background-position: 200% 0; }
-      100% { background-position: -200% 0; }
+    /* PIN Keypad */
+    .pin-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 999px;
+      border: 2px solid #C59B47;
+      transition: all 0.15s ease;
+    }
+
+    .pin-dot.filled {
+      background-color: #C59B47;
+      transform: scale(1.12);
+    }
+
+    .pin-key {
+      height: 54px;
+      border-radius: 1rem;
+      background-color: var(--bg-soft);
+      border: 1px solid var(--border-soft);
+      font-size: 1.15rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.1s ease, background-color 0.12s ease;
+      user-select: none;
+    }
+
+    .pin-key:hover {
+      border-color: #C59B47;
+    }
+
+    .pin-key:active {
+      transform: scale(0.94);
+      background-color: rgba(197, 155, 71, 0.22);
+    }
+
+    @keyframes shakePin {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-8px); }
+      40%, 80% { transform: translateX(8px); }
+    }
+    .animate-shake {
+      animation: shakePin 0.35s ease;
+    }
+
+    /* Skeleton pulse */
+    @keyframes shimmer {
+      0% { opacity: 0.45; }
+      50% { opacity: 0.85; }
+      100% { opacity: 0.45; }
     }
     .gr-skeleton {
-      background: linear-gradient(90deg, var(--skel-a) 25%, var(--skel-b) 50%, var(--skel-a) 75%);
-      background-size: 200% 100%;
-      animation: skelShimmer 1.25s ease-in-out infinite;
+      animation: shimmer 1.2s ease-in-out infinite;
+      background: rgba(197, 155, 71, 0.18);
       border-radius: 0.9rem;
     }
 
-    /* Animasi Transisi Maju-Mundur Antar Tab */
-    @keyframes slideInRight {
-      from { opacity: 0; transform: translateX(18px); }
-      to { opacity: 1; transform: translateX(0); }
+    /* Safe area bottom padding for mobile */
+    .pb-safe {
+      padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.35rem);
     }
-    @keyframes slideInLeft {
-      from { opacity: 0; transform: translateX(-18px); }
-      to { opacity: 1; transform: translateX(0); }
-    }
-    .view-slide-right { animation: slideInRight 0.22s cubic-bezier(0.22, 1, 0.36, 1) both; }
-    .view-slide-left { animation: slideInLeft 0.22s cubic-bezier(0.22, 1, 0.36, 1) both; }
 
-    .pb-safe { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.35rem); }
-    .main-bottom-pad { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 5.75rem); }
+    .main-bottom-pad {
+      padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 5.75rem);
+    }
+
     @media (min-width: 1024px) {
-      .main-bottom-pad { padding-bottom: 2.5rem; }
+      .main-bottom-pad {
+        padding-bottom: 2.5rem;
+      }
     }
 
+    /* Custom subtle scrollbar */
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: rgba(197, 155, 71, 0.35); border-radius: 999px; }
@@ -357,33 +333,44 @@
 <body>
 
   <!-- ====================================================================== -->
-  <!-- 1. HERO FRONT SCREEN (2-PANEL SOLID ADAPTIF HP & WEBSITE)              -->
+  <!-- 1. HERO FRONT SCREEN (2-PANEL SOLID ADAPTIF)                           -->
   <!-- ====================================================================== -->
   <section id="hero-front-screen">
+    <!-- Left (Desktop) / Top (Mobile): Solid Espresso Brand Panel -->
     <div class="hero-visual-panel">
+      <!-- Subtle circular rings -->
       <div class="pointer-events-none absolute inset-0 flex items-center justify-center opacity-20">
         <div class="w-[340px] h-[340px] lg:w-[460px] lg:h-[460px] rounded-full border-[10px] border-gold/40 flex items-center justify-center">
           <div class="w-[290px] h-[290px] lg:w-[400px] lg:h-[400px] rounded-full border border-dashed border-gold/50"></div>
         </div>
       </div>
 
-      <div class="relative z-10 flex flex-col items-center text-center gap-5">
+      <div class="relative z-10 flex flex-col items-center text-center gap-6">
         <span class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-[11px] font-bold tracking-[0.12em] uppercase bg-white/10 text-[#F3D797] border border-gold/40 backdrop-blur-sm">
           <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
           Asisten Digital UMKM F&amp;B
         </span>
 
-        <div class="w-40 h-40 lg:w-52 lg:h-52 rounded-full bg-[#F5EED8] border-[3px] border-gold shadow-2xl overflow-hidden flex items-center justify-center">
+        <div class="w-40 h-40 lg:w-52 lg:h-52 rounded-full p-1.5 bg-[#F5EFD7] border-4 border-gold shadow-2xl flex items-center justify-center overflow-hidden">
           <img
             src="./Logo.jpeg"
             alt="Logo Galery Rasa Est. 2025"
-            class="gr-brand-logo w-full h-full object-cover scale-[1.05]"
-            onerror="applyLogoFallback(this)"
+            class="w-full h-full object-cover rounded-full"
+            onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');"
           />
+          <svg viewBox="0 0 160 160" class="hidden w-full h-full" aria-label="Logo Galery Rasa Est. 2025">
+            <circle cx="80" cy="80" r="74" fill="#F7F2E7" stroke="#231811" stroke-width="4"/>
+            <circle cx="80" cy="80" r="65" fill="none" stroke="#C59B47" stroke-width="2" stroke-dasharray="4 4"/>
+            <text x="80" y="69" text-anchor="middle" font-family="Playfair Display, Georgia, serif" font-size="30" font-weight="800" font-style="italic" fill="#231811">Galery</text>
+            <text x="80" y="101" text-anchor="middle" font-family="Playfair Display, Georgia, serif" font-size="30" font-weight="800" font-style="italic" fill="#9A742B">Rasa</text>
+            <line x1="48" y1="114" x2="112" y2="114" stroke="#C59B47" stroke-width="2"/>
+            <text x="80" y="131" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="800" letter-spacing="2.2" fill="#6B4C1E">EST. 2025</text>
+          </svg>
         </div>
       </div>
     </div>
 
+    <!-- Right (Desktop) / Bottom (Mobile): Solid Action Panel -->
     <div class="hero-action-panel">
       <div class="w-full max-w-md space-y-6">
         <div id="hero-config-warning" class="hidden p-3.5 rounded-2xl bg-amber-100 dark:bg-amber-950/60 border border-amber-400/60 text-amber-950 dark:text-amber-200 text-xs leading-relaxed">
@@ -406,7 +393,7 @@
             Usaha Besar Dimulai dari Catatan yang Rapi &amp; Langkah yang Berani
           </h1>
           <p class="text-sm text-[var(--text-muted)]">
-            Masuk sebagai <b>Owner / Developer</b> dengan <b>PIN 6 Angka</b> atau lihat <b>Katalog Menu Publik</b> sebagai pengunjung.
+            Masuk sebagai <b>Owner / Developer</b> dengan PIN 6 Angka atau lihat <b>Katalog Menu Publik</b> sebagai pengunjung.
           </p>
         </div>
 
@@ -423,7 +410,7 @@
         </div>
 
         <div class="pt-2 flex items-center justify-between text-[11px] text-[var(--text-muted)] border-t border-[var(--border-soft)]">
-          <span>PIN 6 Angka + RLS Supabase</span>
+          <span>PIN 6 Angka + RLS &amp; Realtime Supabase</span>
           <button type="button" onclick="toggleTheme()" class="inline-flex items-center gap-1.5 font-semibold hover:underline">
             <i data-lucide="sun-moon" class="w-3.5 h-3.5"></i>
             Ganti Tema
@@ -434,88 +421,25 @@
   </section>
 
   <!-- ====================================================================== -->
-  <!-- 2. PEMUAT KERANGKA (SKELETON LOADER: HERO <-> DASHBOARD BERANDA)       -->
+  <!-- 2. SKELETON TRANSITION OVERLAY                                         -->
   <!-- ====================================================================== -->
-  <div id="skeleton-overlay" class="hidden fixed inset-0 z-50 bg-[var(--bg-main)] flex flex-col overflow-hidden">
-    <!-- Skeleton menuju Dashboard -->
-    <div id="skeleton-for-dashboard" class="hidden flex-1 flex flex-col lg:flex-row w-full h-full">
-      <div class="hidden lg:flex flex-col justify-between w-[276px] shrink-0 border-r border-[var(--border-soft)] bg-[var(--bg-card)] p-5">
-        <div class="space-y-6">
-          <div class="flex items-center gap-3">
-            <div class="w-11 h-11 rounded-full gr-skeleton shrink-0"></div>
-            <div class="space-y-2 flex-1">
-              <div class="h-3.5 w-28 gr-skeleton"></div>
-              <div class="h-2.5 w-32 gr-skeleton"></div>
-            </div>
-          </div>
-          <div class="space-y-2.5">
-            <div class="h-10 gr-skeleton"></div>
-            <div class="h-10 gr-skeleton"></div>
-            <div class="h-10 gr-skeleton"></div>
-            <div class="h-10 gr-skeleton"></div>
-            <div class="h-10 gr-skeleton"></div>
-            <div class="h-10 gr-skeleton"></div>
-          </div>
+  <div id="skeleton-overlay" class="hidden fixed inset-0 z-50 bg-[var(--bg-main)] flex items-center justify-center p-6">
+    <div class="w-full max-w-2xl space-y-5">
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 rounded-full gr-skeleton"></div>
+        <div class="space-y-2 flex-1">
+          <div class="h-4 w-44 gr-skeleton"></div>
+          <div class="h-3 w-64 gr-skeleton"></div>
         </div>
+      </div>
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="h-24 gr-skeleton"></div>
+        <div class="h-24 gr-skeleton"></div>
+        <div class="h-24 gr-skeleton"></div>
         <div class="h-24 gr-skeleton"></div>
       </div>
-
-      <div class="flex-1 flex flex-col justify-between min-w-0">
-        <div>
-          <div class="px-4 lg:px-8 h-16 border-b border-[var(--border-soft)] bg-[var(--bg-card)] flex items-center justify-between gap-3">
-            <div class="flex items-center gap-3">
-              <div class="w-9 h-9 rounded-full gr-skeleton lg:hidden"></div>
-              <div class="space-y-1.5">
-                <div class="h-4 w-36 gr-skeleton"></div>
-                <div class="h-2.5 w-48 gr-skeleton"></div>
-              </div>
-            </div>
-            <div class="flex items-center gap-2">
-              <div class="h-8 w-20 rounded-full gr-skeleton"></div>
-              <div class="h-8 w-8 gr-skeleton"></div>
-              <div class="h-8 w-8 gr-skeleton"></div>
-            </div>
-          </div>
-
-          <div class="p-4 lg:p-8 space-y-5">
-            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-              <div class="h-24 gr-skeleton"></div>
-              <div class="h-24 gr-skeleton"></div>
-              <div class="h-24 gr-skeleton"></div>
-              <div class="h-24 gr-skeleton"></div>
-            </div>
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-              <div class="lg:col-span-5 h-56 gr-skeleton"></div>
-              <div class="lg:col-span-7 h-56 gr-skeleton"></div>
-            </div>
-          </div>
-        </div>
-
-        <div class="lg:hidden h-16 px-3 border-t border-[var(--border-soft)] bg-[var(--bg-card)] grid grid-cols-5 items-center gap-2 pb-safe">
-          <div class="h-9 gr-skeleton"></div>
-          <div class="h-9 gr-skeleton"></div>
-          <div class="h-9 gr-skeleton"></div>
-          <div class="h-9 gr-skeleton"></div>
-          <div class="h-9 gr-skeleton"></div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Skeleton kembali ke Hero -->
-    <div id="skeleton-for-hero" class="hidden flex-1 flex flex-col lg:flex-row w-full h-full">
-      <div class="flex-1 bg-[var(--bg-soft)] flex flex-col items-center justify-center p-8 gap-5">
-        <div class="h-7 w-48 rounded-full gr-skeleton"></div>
-        <div class="w-40 h-40 lg:w-48 lg:h-48 rounded-full gr-skeleton"></div>
-        <div class="h-4 w-64 gr-skeleton"></div>
-      </div>
-      <div class="flex-1 bg-[var(--bg-main)] flex items-center justify-center p-8">
-        <div class="w-full max-w-md space-y-4">
-          <div class="h-4 w-44 gr-skeleton"></div>
-          <div class="h-8 w-full gr-skeleton"></div>
-          <div class="h-8 w-3/4 gr-skeleton"></div>
-          <div class="h-14 w-full gr-skeleton mt-4"></div>
-        </div>
-      </div>
+      <div class="h-48 gr-skeleton"></div>
+      <p class="text-center text-xs font-semibold text-[var(--text-muted)]">Menyinkronkan data Galery Rasa dari cloud...</p>
     </div>
   </div>
 
@@ -523,24 +447,19 @@
   <!-- 3. MAIN APPLICATION SHELL (ADAPTIF MOBILE & DESKTOP)                   -->
   <!-- ====================================================================== -->
   <div id="app-shell" class="hidden min-h-[100dvh] flex flex-col lg:flex-row">
-    <!-- Desktop Left Sidebar (Muncul penuh di layar >= 1024px) -->
+    <!-- Desktop Left Sidebar -->
     <aside class="hidden lg:flex lg:flex-col w-[276px] shrink-0 sticky top-0 h-[100dvh] bg-[var(--bg-card)] border-r border-[var(--border-soft)] p-5 justify-between">
       <div class="space-y-6">
-        <button type="button" onclick="navigateTo(isInternal() ? 'beranda' : 'katalog')" class="flex items-center gap-3 px-1 text-left w-full hover:opacity-90">
-          <div class="w-11 h-11 rounded-full bg-[#F5EED8] border-2 border-gold shrink-0 flex items-center justify-center overflow-hidden shadow-sm">
-            <img
-              src="./Logo.jpeg"
-              alt="Profil Galery Rasa"
-              class="gr-brand-logo w-full h-full object-cover scale-[1.06]"
-              onerror="applyLogoFallback(this)"
-            />
-          </div>
+        <!-- Brand Header -->
+        <div class="flex items-center gap-3 px-1">
+          <img src="./Logo.jpeg" onerror="this.src='./icon-192.png'" alt="Galery Rasa" class="w-11 h-11 rounded-full border-2 border-gold object-cover bg-[#F5EFD7]" />
           <div>
             <div class="font-extrabold text-base leading-tight">Galery Rasa</div>
-            <div class="text-xs text-[var(--text-muted)]">Dashboard Web &amp; Mobile</div>
+            <div class="text-xs text-[var(--text-muted)]">Dashboard Bisnis F&amp;B</div>
           </div>
-        </button>
+        </div>
 
+        <!-- Navigation Menu -->
         <nav class="space-y-1.5" aria-label="Navigasi Utama">
           <button type="button" data-nav="beranda" onclick="navigateTo('beranda')" class="sidebar-btn">
             <span class="flex items-center gap-2.5"><i data-lucide="layout-dashboard" class="w-4 h-4"></i> Beranda &amp; Saldo</span>
@@ -568,6 +487,7 @@
         </nav>
       </div>
 
+      <!-- Bottom Sidebar Saldo / Viewer Box -->
       <div class="space-y-3">
         <div id="sidebar-balance-card" class="p-4 rounded-2xl bg-[var(--bg-soft)] border border-[var(--border-soft)]">
           <div class="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">Saldo Bisnis Aktif</div>
@@ -587,32 +507,27 @@
       <!-- Sticky Top Header -->
       <header class="sticky top-0 z-30 bg-[var(--bg-card)]/95 backdrop-blur-md border-b border-[var(--border-soft)] px-4 lg:px-8 py-3.5">
         <div class="flex items-center justify-between gap-3">
+          <!-- Left: Mobile brand / Desktop Page Title -->
           <div class="flex items-center gap-3 min-w-0">
-            <button type="button" onclick="navigateTo(isInternal() ? 'beranda' : 'katalog')" class="lg:hidden w-9 h-9 rounded-full bg-[#F5EED8] border border-gold shrink-0 flex items-center justify-center overflow-hidden shadow-xs">
-              <img
-                src="./Logo.jpeg"
-                alt="Profil Galery Rasa"
-                class="gr-brand-logo w-full h-full object-cover scale-[1.06]"
-                onerror="applyLogoFallback(this)"
-              />
-            </button>
+            <img src="./Logo.jpeg" onerror="this.src='./icon-192.png'" alt="Logo" class="w-9 h-9 rounded-full border border-gold lg:hidden shrink-0 object-cover bg-[#F5EFD7]" />
             <div class="min-w-0">
               <h2 id="header-page-title" class="text-base lg:text-xl font-extrabold truncate">Beranda &amp; Saldo</h2>
               <p id="header-page-subtitle" class="text-xs text-[var(--text-muted)] truncate">Ringkasan operasional &amp; kas Galery Rasa</p>
             </div>
           </div>
 
+          <!-- Right Actions -->
           <div class="flex items-center gap-1.5 lg:gap-2 shrink-0">
-            <div id="header-role-pill" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border border-[var(--border-soft)] bg-[var(--bg-soft)] select-none">
+            <button id="header-role-pill" type="button" onclick="openRoleGateModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border border-[var(--border-soft)] bg-[var(--bg-soft)]">
               <span id="header-role-dot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
               <span id="header-role-text">Viewers</span>
-            </div>
+            </button>
 
             <button type="button" onclick="returnToHero()" title="Kembali ke Layar Depan" class="p-2 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-soft)] hover:opacity-80">
               <i data-lucide="arrow-left" class="w-4 h-4"></i>
             </button>
 
-            <button id="btn-sync-cloud" type="button" onclick="syncAllData(true)" title="Refresh &amp; Sinkron Cloud" class="p-2 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-soft)] hover:opacity-80 disabled:opacity-60">
+            <button id="btn-sync-now" type="button" onclick="syncAllData(true)" title="Sinkronkan Data Cloud" class="p-2 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-soft)] hover:opacity-80 disabled:opacity-50">
               <span id="sync-icon-wrap" class="inline-flex items-center justify-center">
                 <i data-lucide="refresh-cw" class="w-4 h-4"></i>
               </span>
@@ -638,7 +553,7 @@
           </div>
           <div class="flex items-center gap-2">
             <button type="button" onclick="openAccessRequestModal()" class="px-3.5 py-1.5 rounded-lg gr-btn-gold text-xs">Minta Akses</button>
-            <button type="button" onclick="openPinKeypadModal()" class="px-3.5 py-1.5 rounded-lg gr-btn-primary text-xs">Masuk PIN Owner</button>
+            <button type="button" onclick="openPinKeypadModal()" class="px-3.5 py-1.5 rounded-lg gr-btn-primary text-xs">Masuk Owner</button>
           </div>
         </div>
       </div>
@@ -646,8 +561,11 @@
       <!-- Main Views Container -->
       <main class="flex-1 px-4 lg:px-8 py-5 main-bottom-pad space-y-6">
 
-        <!-- VIEW: BERANDA & SALDO MULTI-WALLET -->
+        <!-- ================================================================ -->
+        <!-- VIEW: BERANDA & SALDO MULTI-WALLET                               -->
+        <!-- ================================================================ -->
         <section id="view-beranda" class="view-panel space-y-6">
+          <!-- KPI Row -->
           <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 lg:gap-5">
             <div class="gr-card p-4 lg:p-5">
               <div class="flex items-center justify-between text-xs font-bold text-[var(--text-muted)]">
@@ -686,6 +604,7 @@
             </div>
           </div>
 
+          <!-- Quick shortcut for Mobile Branding + Pending Requests -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 lg:hidden">
             <button type="button" onclick="navigateTo('branding')" class="gr-card p-4 flex items-center justify-between text-left">
               <div class="flex items-center gap-3">
@@ -700,7 +619,7 @@
               <i data-lucide="chevron-right" class="w-4 h-4 text-[var(--text-muted)]"></i>
             </button>
 
-            <button type="button" onclick="openSettingsModal()" class="gr-card p-4 flex items-center justify-between text-left">
+            <button type="button" onclick="openSettingsModal('akses')" class="gr-card p-4 flex items-center justify-between text-left">
               <div class="flex items-center gap-3">
                 <div class="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 flex items-center justify-center">
                   <i data-lucide="users" class="w-5 h-5"></i>
@@ -714,7 +633,9 @@
             </button>
           </div>
 
+          <!-- Wallets & Mutasi Grid -->
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <!-- Wallets Column -->
             <div class="lg:col-span-5 gr-card p-5 space-y-4">
               <div class="flex items-center justify-between gap-2">
                 <div>
@@ -728,6 +649,7 @@
               <div id="wallets-list" class="space-y-2.5"></div>
             </div>
 
+            <!-- Transactions Column -->
             <div class="lg:col-span-7 gr-card p-5 space-y-4">
               <div class="flex items-center justify-between gap-2">
                 <div>
@@ -743,7 +665,9 @@
           </div>
         </section>
 
-        <!-- VIEW: STOCK OPNAME (S.O) -->
+        <!-- ================================================================ -->
+        <!-- VIEW: STOCK OPNAME (S.O)                                         -->
+        <!-- ================================================================ -->
         <section id="view-so" class="view-panel hidden space-y-6">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -761,6 +685,7 @@
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <!-- Master Inventory -->
             <div class="lg:col-span-7 gr-card p-5 space-y-4">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <h4 class="font-bold text-sm">Daftar Stok Bahan (<span id="inventory-count">0</span>)</h4>
@@ -769,6 +694,7 @@
               <div id="inventory-list" class="space-y-2.5"></div>
             </div>
 
+            <!-- Riwayat S.O -->
             <div class="lg:col-span-5 gr-card p-5 space-y-4">
               <h4 class="font-bold text-sm">Riwayat Stock Opname &amp; Selisih</h4>
               <div id="so-history-list" class="space-y-2.5 max-h-[520px] overflow-y-auto pr-1"></div>
@@ -776,7 +702,9 @@
           </div>
         </section>
 
-        <!-- VIEW: BELANJA & NOTA -->
+        <!-- ================================================================ -->
+        <!-- VIEW: BELANJA & NOTA                                             -->
+        <!-- ================================================================ -->
         <section id="view-belanja" class="view-panel hidden space-y-6">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -791,7 +719,9 @@
           <div id="purchases-list" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
         </section>
 
-        <!-- VIEW: KALKULATOR HPP -->
+        <!-- ================================================================ -->
+        <!-- VIEW: KALKULATOR HPP                                             -->
+        <!-- ================================================================ -->
         <section id="view-hpp" class="view-panel hidden space-y-6">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -806,7 +736,9 @@
           <div id="hpp-list" class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4"></div>
         </section>
 
-        <!-- VIEW: KATALOG MENU PUBLIK -->
+        <!-- ================================================================ -->
+        <!-- VIEW: KATALOG MENU PUBLIK                                        -->
+        <!-- ================================================================ -->
         <section id="view-katalog" class="view-panel hidden space-y-5">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -825,6 +757,7 @@
 
           <div id="catalog-wa-status" class="p-3.5 rounded-2xl bg-[var(--bg-soft)] border border-[var(--border-soft)] text-xs flex flex-wrap items-center justify-between gap-2"></div>
 
+          <!-- Filter & Search -->
           <div class="flex flex-col sm:flex-row gap-3 sm:items-center justify-between">
             <div id="catalog-category-pills" class="flex items-center gap-2 overflow-x-auto pb-1"></div>
             <input id="catalog-search-input" type="text" oninput="renderCatalog()" placeholder="Cari menu makanan ringan Galery Rasa..." class="gr-input sm:w-72 !py-2 !text-xs" />
@@ -833,7 +766,9 @@
           <div id="catalog-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4"></div>
         </section>
 
-        <!-- VIEW: BRANDING & COPYWRITING -->
+        <!-- ================================================================ -->
+        <!-- VIEW: BRANDING & COPYWRITING                                     -->
+        <!-- ================================================================ -->
         <section id="view-branding" class="view-panel hidden space-y-6">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -846,6 +781,7 @@
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <!-- Brand Kit Form -->
             <form id="brand-kit-form" onsubmit="saveBrandKit(event)" class="lg:col-span-5 gr-card p-5 space-y-4">
               <div class="flex items-center justify-between">
                 <h4 class="font-extrabold text-sm">Panduan Brand Kit</h4>
@@ -880,6 +816,7 @@
               <button type="submit" class="gr-btn-primary w-full py-2.5 text-xs">Simpan Panduan Brand Kit</button>
             </form>
 
+            <!-- Copywriting Bank -->
             <div class="lg:col-span-7 space-y-3">
               <div class="flex items-center justify-between">
                 <h4 class="font-extrabold text-sm">Bank Copywriting Siap Pakai (<span id="copywriting-count">0</span>)</h4>
@@ -892,7 +829,7 @@
       </main>
     </div>
 
-    <!-- Mobile Bottom Navigation (5 Tabs - muncul khusus layar < 1024px) -->
+    <!-- Mobile Bottom Navigation (5 Tabs) -->
     <nav class="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-[var(--bg-card)]/95 backdrop-blur-md border-t border-[var(--border-soft)] flex items-center px-1 pb-safe">
       <button type="button" data-nav="beranda" onclick="navigateTo('beranda')" class="mobile-tab-btn">
         <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
@@ -939,55 +876,41 @@
   <div id="toast-container" class="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-[60] flex flex-col gap-2 w-[92vw] max-w-md pointer-events-none"></div>
 
   <!-- ====================================================================== -->
-  <!-- 5. JAVASCRIPT + HYBRID PIN 6 ANGKA + SUPABASE INTEGRATION              -->
+  <!-- 5. JAVASCRIPT + SUPABASE AUTH + REALTIME INTEGRATION                   -->
   <!-- ====================================================================== -->
   <script>
     // =========================================================================
     // KONFIGURASI SUPABASE GALERY RASA
     // PENTING: Tempel Anon / Publishable Key dari Supabase Dashboard -> Connect
-    // / Project Settings -> API Keys di baris DEFAULT_SUPABASE_ANON_KEY!
+    // / Project Settings -> API agar Viewers di HP mana pun langsung terhubung!
     // =========================================================================
     const DEFAULT_SUPABASE_URL = 'https://oxbinbnaoattnruryiuc.supabase.co';
     const DEFAULT_SUPABASE_ANON_KEY = 'TEMPEL_ANON_PUBLIC_KEY_DI_SINI';
-    const DEFAULT_OWNER_PIN = '010125';
-    const DEFAULT_LOGO_PATH = './Logo.jpeg';
 
     const LS_URL_KEY = 'gr_supabase_url';
     const LS_ANON_KEY = 'gr_supabase_anon_key';
     const LS_THEME_KEY = 'gr_theme_mode';
-    const LS_OWNER_PIN_KEY = 'gr_owner_pin_6';
-    const LS_CUSTOM_LOGO_KEY = 'gr_custom_logo_dataurl';
-    const TAB_ORDER = ['beranda', 'so', 'belanja', 'hpp', 'katalog', 'branding'];
-
-    // Fallback SVG bergaya persis Logo.jpeg (muncul otomatis jika Logo.jpeg belum sejajar di folder preview)
-    const FALLBACK_LOGO_SVG = `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(`
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
-        <rect width="240" height="240" fill="#F5EED8"/>
-        <circle cx="120" cy="120" r="108" fill="#F5EED8" stroke="#1A1A1A" stroke-width="4.5"/>
-        <circle cx="120" cy="120" r="97" fill="none" stroke="#C3A157" stroke-width="14"/>
-        <text x="120" y="106" text-anchor="middle" transform="rotate(-10 120 106)" font-family="Playfair Display, Georgia, serif" font-size="50" font-weight="900" font-style="italic" fill="#FFFFFF" stroke="#1E1E1E" stroke-width="7" paint-order="stroke fill">Galery</text>
-        <text x="122" y="150" text-anchor="middle" transform="rotate(-5 122 150)" font-family="Playfair Display, Georgia, serif" font-size="40" font-weight="900" font-style="italic" fill="#FFFFFF" stroke="#1E1E1E" stroke-width="6.5" paint-order="stroke fill">Rasa</text>
-        <path d="M 48 175 Q 120 157 192 175 Q 120 163 48 175 Z" fill="#1E1E1E"/>
-        <text x="120" y="191" text-anchor="middle" font-family="monospace, sans-serif" font-size="14" font-weight="700" letter-spacing="2.4" fill="#1E1E1E">EST. 2025</text>
-      </svg>
-    `)}`;
+    const LS_PIN_KEY = 'gr_owner_pin_6';
+    const SS_IN_APP_KEY = 'gr_in_app_session';
+    const SS_ACTIVE_TAB_KEY = 'gr_active_tab';
+    const DEFAULT_OWNER_PIN = '010125';
 
     let supabaseClient = null;
     let deferredInstallPrompt = null;
+    let pinBuffer = '';
+    let isPinModalOpen = false;
     let isSyncing = false;
 
-    // State Keypad PIN 6 Angka
-    let isPinModalOpen = false;
-    let pinBuffer = '';
-    let pinLocked = false;
+    // Realtime state
+    let realtimeChannel = null;
+    let realtimeDebounceTimer = null;
+    let lastLocalWriteAt = 0;
 
     const state = {
-      role: 'viewer',
+      role: 'viewer', // 'owner' | 'developer' | 'viewer'
       user: null,
       profile: null,
-      hasActiveOwnerSession: false,
       activeTab: 'katalog',
-      prevTab: 'katalog',
       catalogCategory: 'Semua',
       businessInfo: { business_name: 'Galery Rasa', whatsapp_number: '', default_margin_pct: 35 },
       wallets: [],
@@ -1013,94 +936,15 @@
     };
 
     // =========================================================================
-    // LOGO PROFIL & GENERATOR IKON PWA
-    // =========================================================================
-    function getActiveLogoSrc() {
-      return localStorage.getItem(LS_CUSTOM_LOGO_KEY) || DEFAULT_LOGO_PATH;
-    }
-
-    function applyLogoFallback(imgEl) {
-      if (!imgEl || imgEl.dataset.fallbackApplied === '1') return;
-      imgEl.dataset.fallbackApplied = '1';
-      imgEl.src = FALLBACK_LOGO_SVG;
-    }
-
-    function applyBrandLogos() {
-      const src = getActiveLogoSrc();
-      document.querySelectorAll('.gr-brand-logo').forEach((img) => {
-        img.dataset.fallbackApplied = '0';
-        img.src = src;
-      });
-      const fav = document.getElementById('app-favicon');
-      const touch = document.getElementById('app-touch-icon');
-      if (fav) fav.href = src;
-      if (touch) touch.href = src;
-    }
-
-    function handleUploadCustomLogo(input) {
-      const file = input?.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        const img = new Image();
-        img.onload = () => {
-          // Kompres rapi ke 512x512 agar ringan disimpan di localStorage
-          const canvas = document.createElement('canvas');
-          canvas.width = 512;
-          canvas.height = 512;
-          const ctx = canvas.getContext('2d');
-          const size = Math.min(img.width, img.height);
-          const sx = (img.width - size) / 2;
-          const sy = (img.height - size) / 2;
-          ctx.drawImage(img, sx, sy, size, size, 0, 0, 512, 512);
-          const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
-          localStorage.setItem(LS_CUSTOM_LOGO_KEY, dataUrl);
-          applyBrandLogos();
-          showToast('Logo profil diperbarui!', 'success');
-        };
-        img.src = reader.result;
-      };
-      reader.readAsDataURL(file);
-    }
-
-    function resetCustomLogo() {
-      localStorage.removeItem(LS_CUSTOM_LOGO_KEY);
-      applyBrandLogos();
-      showToast('Logo dikembalikan ke file default ./Logo.jpeg', 'info');
-    }
-
-    function downloadPwaIconFromLogo(size) {
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        canvas.width = size;
-        canvas.height = size;
-        const ctx = canvas.getContext('2d');
-        ctx.fillStyle = '#F5EED8';
-        ctx.fillRect(0, 0, size, size);
-        const minDim = Math.min(img.width, img.height);
-        const sx = (img.width - minDim) / 2;
-        const sy = (img.height - minDim) / 2;
-        ctx.drawImage(img, sx, sy, minDim, minDim, 0, 0, size, size);
-        const link = document.createElement('a');
-        link.download = `icon-${size}.png`;
-        link.href = canvas.toDataURL('image/png');
-        link.click();
-        showToast(`Berhasil mengunduh icon-${size}.png`, 'success');
-      };
-      img.onerror = () => {
-        showToast('Pastikan Logo.jpeg ada di folder yang sama atau pilih gambar dulu.', 'error');
-      };
-      img.src = getActiveLogoSrc();
-    }
-
-    // =========================================================================
     // UTILITY FUNCTIONS
     // =========================================================================
     function getOwnerPin() {
-      const saved = (localStorage.getItem(LS_OWNER_PIN_KEY) || '').trim();
-      return /^\d{6}$/.test(saved) ? saved : DEFAULT_OWNER_PIN;
+      const saved = (localStorage.getItem(LS_PIN_KEY) || '').replace(/\D/g, '');
+      return saved.length === 6 ? saved : DEFAULT_OWNER_PIN;
+    }
+
+    function markLocalWrite() {
+      lastLocalWriteAt = Date.now();
     }
 
     function getSupabaseConfig() {
@@ -1126,7 +970,13 @@
       }
 
       try {
-        supabaseClient = window.supabase.createClient(cfg.url, cfg.key);
+        supabaseClient = window.supabase.createClient(cfg.url, cfg.key, {
+          realtime: {
+            params: {
+              eventsPerSecond: 10
+            }
+          }
+        });
         warnBox.classList.add('hidden');
         dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
         statusText.textContent = 'Terhubung ke Cloud Supabase';
@@ -1205,8 +1055,6 @@
 
     function closeModal() {
       isPinModalOpen = false;
-      pinBuffer = '';
-      pinLocked = false;
       document.getElementById('modal-backdrop').classList.add('hidden');
     }
 
@@ -1221,41 +1069,133 @@
       }
     }
 
-    function showSkeleton(mode) {
-      const overlay = document.getElementById('skeleton-overlay');
-      document.getElementById('skeleton-for-dashboard').classList.toggle('hidden', mode !== 'dashboard');
-      document.getElementById('skeleton-for-hero').classList.toggle('hidden', mode !== 'hero');
-      overlay.classList.remove('hidden');
+    // =========================================================================
+    // SUPABASE REALTIME SUBSCRIPTION (MULTI-DEVICE LIVE SYNC)
+    // =========================================================================
+    function updateRealtimeBadge(status) {
+      const dot = document.getElementById('realtime-dot');
+      const text = document.getElementById('realtime-text');
+      if (!dot || !text) return;
+
+      if (status === 'SUBSCRIBED') {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+        text.textContent = 'Live';
+      } else if (status === 'CONNECTING') {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+        text.textContent = 'Sync...';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+        text.textContent = 'Offline';
+      }
     }
 
-    function hideSkeleton() {
-      document.getElementById('skeleton-overlay').classList.add('hidden');
+    async function setupRealtime() {
+      if (!supabaseClient) return;
+
+      // Clean up any existing channel before subscribing with current role scope
+      if (realtimeChannel) {
+        try {
+          await supabaseClient.removeChannel(realtimeChannel);
+        } catch (e) {
+          console.warn('Remove old realtime channel:', e);
+        }
+        realtimeChannel = null;
+      }
+
+      updateRealtimeBadge('CONNECTING');
+
+      const publicTables = ['catalog_items', 'app_settings'];
+      const internalTables = [
+        'wallets',
+        'wallet_transactions',
+        'inventory_items',
+        'stock_opnames',
+        'purchases',
+        'purchase_items',
+        'hpp_recipes',
+        'hpp_ingredients',
+        'brand_kit',
+        'copywritings',
+        'access_requests'
+      ];
+
+      const tablesToWatch = isInternal()
+        ? [...publicTables, ...internalTables]
+        : publicTables;
+
+      const channelName = isInternal()
+        ? `galery-rasa-internal-${state.user?.id || 'owner'}`
+        : 'galery-rasa-public-catalog';
+
+      let channel = supabaseClient.channel(channelName);
+
+      tablesToWatch.forEach((table) => {
+        channel = channel.on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table },
+          (payload) => handleRealtimeEvent(table, payload)
+        );
+      });
+
+      channel.subscribe((status) => {
+        updateRealtimeBadge(status);
+      });
+
+      realtimeChannel = channel;
     }
 
-    function setSyncSpinning(spinning) {
-      const wrap = document.getElementById('sync-icon-wrap');
-      const btn = document.getElementById('btn-sync-cloud');
-      if (wrap) wrap.classList.toggle('animate-spin', spinning);
-      if (btn) btn.disabled = spinning;
+    function handleRealtimeEvent(table, payload) {
+      // Debounce rapid burst changes (e.g., purchase + items + stock trigger + wallet trigger)
+      clearTimeout(realtimeDebounceTimer);
+      realtimeDebounceTimer = setTimeout(async () => {
+        const isFromOtherDevice = Date.now() - lastLocalWriteAt > 2500;
+        await syncAllData(false, true);
+        if (isFromOtherDevice) {
+          const tableLabels = {
+            wallets: 'Saldo Dompet',
+            wallet_transactions: 'Mutasi Kas',
+            inventory_items: 'Stok Bahan',
+            stock_opnames: 'Stock Opname',
+            purchases: 'Catatan Belanja',
+            purchase_items: 'Rincian Belanja',
+            hpp_recipes: 'Kalkulator HPP',
+            catalog_items: 'Katalog Menu',
+            brand_kit: 'Brand Kit',
+            copywritings: 'Copywriting',
+            access_requests: 'Permintaan Akses',
+            app_settings: 'Profil Bisnis'
+          };
+          const label = tableLabels[table] || 'Data';
+          showToast(`${label} diperbarui secara otomatis (Live).`, 'info');
+        }
+      }, 450);
     }
+
+    // Reconnect & sync automatically when mobile app returns from background
+    document.addEventListener('visibilitychange', async () => {
+      if (document.visibilityState === 'visible' && supabaseClient) {
+        const appVisible = !document.getElementById('app-shell').classList.contains('hidden');
+        if (appVisible) {
+          await syncAllData(false, true);
+          if (!realtimeChannel || realtimeChannel.state !== 'joined') {
+            await setupRealtime();
+          }
+        }
+      }
+    });
 
     // =========================================================================
-    // HYBRID AUTH: KEYPAD PIN 6 ANGKA + SUPABASE SESSION (SENYAP DI LATAR)
+    // AUTHENTICATION, HYBRID 6-DIGIT PIN KEYPAD & ROLE GATE
     // =========================================================================
     async function checkExistingSession() {
-      if (!supabaseClient) {
-        state.hasActiveOwnerSession = false;
-        return;
-      }
-
+      if (!supabaseClient) return false;
       const { data: { session } } = await supabaseClient.auth.getSession();
       if (!session?.user) {
-        state.hasActiveOwnerSession = false;
         state.user = null;
         state.profile = null;
-        return;
+        state.role = 'viewer';
+        return false;
       }
-
       const { data: roleRow } = await supabaseClient
         .from('user_roles')
         .select('*')
@@ -1266,10 +1206,10 @@
       if (roleRow && ['owner', 'developer'].includes(roleRow.role)) {
         state.user = session.user;
         state.profile = roleRow;
-        state.hasActiveOwnerSession = true;
-      } else {
-        state.hasActiveOwnerSession = false;
+        state.role = roleRow.role;
+        return true;
       }
+      return false;
     }
 
     function openRoleGateModal() {
@@ -1289,10 +1229,10 @@
               </div>
               <div>
                 <div class="font-extrabold text-sm">Owner / Developer</div>
-                <div class="text-xs opacity-80">Masuk dengan Keypad PIN 6 Angka • Akses penuh operasional</div>
+                <div class="text-xs opacity-80">Masuk dengan PIN 6 Angka • Saldo, S.O, Belanja, HPP &amp; Branding</div>
               </div>
             </div>
-            <span class="px-2.5 py-1 rounded-lg bg-gold/25 text-[#F8E7BD] text-[11px] font-extrabold shrink-0">PIN</span>
+            <i data-lucide="chevron-right" class="w-5 h-5 shrink-0"></i>
           </button>
 
           <button type="button" onclick="enterAsViewer()" class="w-full p-4 rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-soft)] text-left flex items-center justify-between gap-3 hover:border-gold">
@@ -1302,7 +1242,7 @@
               </div>
               <div>
                 <div class="font-extrabold text-sm">Viewers (Katalog Publik)</div>
-                <div class="text-xs text-[var(--text-muted)]">Tanpa PIN • Lihat etalase menu, pesan WhatsApp, &amp; minta akses</div>
+                <div class="text-xs text-[var(--text-muted)]">Tanpa login • Lihat etalase menu, pesan WhatsApp, &amp; kirim permintaan akses</div>
               </div>
             </div>
             <i data-lucide="chevron-right" class="w-5 h-5 shrink-0"></i>
@@ -1315,48 +1255,44 @@
     function openPinKeypadModal() {
       if (!supabaseClient) return openSupabaseSetupModal();
       pinBuffer = '';
-      pinLocked = false;
-
-      const statusBadge = state.hasActiveOwnerSession
-        ? `<div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Perangkat Terverifikasi Cloud</div>`
-        : `<div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 text-[11px] font-bold"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Verifikasi Cloud 1x setelah PIN</div>`;
-
       openModal(
-        'Masukkan PIN 6 Angka',
-        'Khusus Owner & Developer Galery Rasa',
+        'Verifikasi PIN Owner',
+        'Masukkan 6 digit PIN keamanan Galery Rasa',
         `
         <div class="space-y-5">
-          <div class="text-center space-y-3">
-            ${statusBadge}
-
-            <div id="pin-dots-wrap" class="flex items-center justify-center gap-3.5 py-2">
-              <span class="pin-dot" data-dot="0"></span>
-              <span class="pin-dot" data-dot="1"></span>
-              <span class="pin-dot" data-dot="2"></span>
-              <span class="pin-dot" data-dot="3"></span>
-              <span class="pin-dot" data-dot="4"></span>
-              <span class="pin-dot" data-dot="5"></span>
-            </div>
-
-            <div id="pin-status-msg" class="text-xs font-semibold text-[var(--text-muted)] min-h-[18px]">
-              Ketuk angka di bawah atau ketik lewat keyboard
-            </div>
+          <div id="pin-dots-row" class="flex items-center justify-center gap-3.5 py-2">
+            <span class="pin-dot"></span>
+            <span class="pin-dot"></span>
+            <span class="pin-dot"></span>
+            <span class="pin-dot"></span>
+            <span class="pin-dot"></span>
+            <span class="pin-dot"></span>
           </div>
 
-          <div class="grid grid-cols-3 gap-2.5 max-w-[300px] mx-auto">
-            ${[1,2,3,4,5,6,7,8,9].map((n) => `
-              <button type="button" onclick="pressPinKey('${n}')" class="pin-key">${n}</button>
-            `).join('')}
-            <button type="button" onclick="clearPinBuffer()" class="pin-key !text-xs !font-bold text-[var(--text-muted)]">Ulang</button>
-            <button type="button" onclick="pressPinKey('0')" class="pin-key">0</button>
-            <button type="button" onclick="backspacePinKey()" class="pin-key" aria-label="Hapus 1 angka">
+          <div id="pin-status-msg" class="text-center text-xs font-semibold text-[var(--text-muted)] min-h-[18px]">
+            Ketuk tombol angka atau ketik langsung di keyboard
+          </div>
+
+          <div class="grid grid-cols-3 gap-2.5 max-w-[290px] mx-auto">
+            <button type="button" onclick="pressPinDigit('1')" class="pin-key">1</button>
+            <button type="button" onclick="pressPinDigit('2')" class="pin-key">2</button>
+            <button type="button" onclick="pressPinDigit('3')" class="pin-key">3</button>
+            <button type="button" onclick="pressPinDigit('4')" class="pin-key">4</button>
+            <button type="button" onclick="pressPinDigit('5')" class="pin-key">5</button>
+            <button type="button" onclick="pressPinDigit('6')" class="pin-key">6</button>
+            <button type="button" onclick="pressPinDigit('7')" class="pin-key">7</button>
+            <button type="button" onclick="pressPinDigit('8')" class="pin-key">8</button>
+            <button type="button" onclick="pressPinDigit('9')" class="pin-key">9</button>
+            <button type="button" onclick="clearPinDigits()" class="pin-key !text-xs text-[var(--text-muted)]">Reset</button>
+            <button type="button" onclick="pressPinDigit('0')" class="pin-key">0</button>
+            <button type="button" onclick="backspacePinDigit()" class="pin-key" aria-label="Hapus 1 angka">
               <i data-lucide="delete" class="w-5 h-5"></i>
             </button>
           </div>
 
-          <div class="flex items-center justify-between pt-2 border-t border-[var(--border-soft)] text-xs">
-            <button type="button" onclick="openRoleGateModal()" class="font-bold text-[var(--text-muted)] hover:underline">← Kembali</button>
-            <button type="button" onclick="openOwnerLoginModal(false)" class="font-bold text-goldDark dark:text-gold hover:underline">Login Ulang Akun Cloud</button>
+          <div class="pt-2 flex items-center justify-between border-t border-[var(--border-soft)]">
+            <button type="button" onclick="openRoleGateModal()" class="text-xs font-bold text-[var(--text-muted)] hover:underline">← Kembali</button>
+            <button type="button" onclick="openOwnerLoginModal()" class="text-xs font-bold text-goldDark dark:text-gold hover:underline">Login Akun Cloud</button>
           </div>
         </div>
         `
@@ -1364,117 +1300,104 @@
       isPinModalOpen = true;
     }
 
-    function updatePinDotsUI(isError = false) {
-      const dots = document.querySelectorAll('#pin-dots-wrap .pin-dot');
+    function updatePinDots() {
+      const dots = document.querySelectorAll('#pin-dots-row .pin-dot');
       dots.forEach((d, idx) => {
         d.classList.toggle('filled', idx < pinBuffer.length);
-        d.classList.toggle('error', isError);
       });
     }
 
-    function clearPinBuffer() {
-      if (pinLocked) return;
+    function clearPinDigits() {
       pinBuffer = '';
-      updatePinDotsUI(false);
+      updatePinDots();
       const msg = document.getElementById('pin-status-msg');
       if (msg) {
-        msg.textContent = 'Ketuk angka di bawah atau ketik lewat keyboard';
-        msg.className = 'text-xs font-semibold text-[var(--text-muted)] min-h-[18px]';
+        msg.textContent = 'Ketuk tombol angka atau ketik langsung di keyboard';
+        msg.className = 'text-center text-xs font-semibold text-[var(--text-muted)] min-h-[18px]';
       }
     }
 
-    function backspacePinKey() {
-      if (pinLocked || !pinBuffer.length) return;
+    function backspacePinDigit() {
+      if (!pinBuffer.length) return;
       pinBuffer = pinBuffer.slice(0, -1);
-      updatePinDotsUI(false);
+      updatePinDots();
     }
 
-    async function pressPinKey(digit) {
-      if (pinLocked || pinBuffer.length >= 6) return;
-      pinBuffer += digit;
-      updatePinDotsUI(false);
+    async function pressPinDigit(digit) {
+      if (pinBuffer.length >= 6) return;
+      pinBuffer += String(digit);
+      updatePinDots();
 
       if (pinBuffer.length === 6) {
-        pinLocked = true;
-        const expectedPin = getOwnerPin();
-        const msg = document.getElementById('pin-status-msg');
-
-        if (pinBuffer !== expectedPin) {
-          updatePinDotsUI(true);
-          const wrap = document.getElementById('pin-dots-wrap');
-          wrap?.classList.remove('pin-shake');
-          void wrap?.offsetWidth;
-          wrap?.classList.add('pin-shake');
+        const expected = getOwnerPin();
+        if (pinBuffer === expected) {
+          isPinModalOpen = false;
+          const msg = document.getElementById('pin-status-msg');
           if (msg) {
-            msg.textContent = 'PIN salah. Silakan coba lagi.';
-            msg.className = 'text-xs font-bold text-rose-600 dark:text-rose-400 min-h-[18px]';
+            msg.textContent = 'PIN terverifikasi! Memeriksa sesi cloud...';
+            msg.className = 'text-center text-xs font-bold text-emerald-600 dark:text-emerald-400 min-h-[18px]';
+          }
+          const hasCloudSession = await checkExistingSession();
+          if (hasCloudSession && isInternal()) {
+            closeModal();
+            await enterApp('beranda');
+          } else {
+            openOwnerLoginModal(true);
+          }
+        } else {
+          const row = document.getElementById('pin-dots-row');
+          const msg = document.getElementById('pin-status-msg');
+          if (row) {
+            row.classList.remove('animate-shake');
+            void row.offsetWidth;
+            row.classList.add('animate-shake');
+          }
+          if (msg) {
+            msg.textContent = 'PIN salah! Silakan coba lagi.';
+            msg.className = 'text-center text-xs font-bold text-rose-600 dark:text-rose-400 min-h-[18px]';
           }
           setTimeout(() => {
             pinBuffer = '';
-            pinLocked = false;
-            updatePinDotsUI(false);
-          }, 550);
-          return;
-        }
-
-        if (msg) {
-          msg.textContent = 'PIN terverifikasi! Memeriksa sesi cloud...';
-          msg.className = 'text-xs font-bold text-emerald-700 dark:text-emerald-400 min-h-[18px]';
-        }
-
-        await checkExistingSession();
-
-        if (state.hasActiveOwnerSession && state.profile) {
-          state.role = state.profile.role;
-          closeModal();
-          await enterApp('beranda');
-        } else {
-          setTimeout(() => {
-            openOwnerLoginModal(true);
-          }, 260);
+            updatePinDots();
+          }, 420);
         }
       }
     }
 
+    // Physical keyboard support when PIN keypad modal is open
     document.addEventListener('keydown', (e) => {
       if (!isPinModalOpen) return;
-      if (/^[0-9]$/.test(e.key)) {
+      if (e.key >= '0' && e.key <= '9') {
         e.preventDefault();
-        pressPinKey(e.key);
+        pressPinDigit(e.key);
       } else if (e.key === 'Backspace') {
         e.preventDefault();
-        backspacePinKey();
+        backspacePinDigit();
       } else if (e.key === 'Escape') {
-        e.preventDefault();
         closeModal();
       }
     });
 
-    function openOwnerLoginModal(afterPinVerified = false) {
+    function openOwnerLoginModal(fromPin = false) {
       if (!supabaseClient) return openSupabaseSetupModal();
       openModal(
-        afterPinVerified ? 'Aktivasi Cloud Perangkat (1x Saja)' : 'Login Akun Cloud Supabase',
-        afterPinVerified
-          ? 'PIN 6 angka cocok! Login Supabase 1x agar data cloud & RLS terbuka.'
-          : 'Autentikasi akun Supabase Owner / Developer',
+        fromPin ? 'Aktivasi Cloud Perangkat (1x)' : 'Login Owner / Developer',
+        fromPin
+          ? 'PIN benar! Masuk 1 kali dengan akun Supabase untuk membuka kunci database RLS'
+          : 'Autentikasi aman terverifikasi RLS Supabase',
         `
         <form onsubmit="handleOwnerLogin(event)" class="space-y-4">
-          ${afterPinVerified ? `
-            <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-xs leading-relaxed">
-              <b>PIN Benar!</b> Cukup masukkan email &amp; password akun Supabase <b>1 kali saja</b> di perangkat ini. Setelah aktif, kunjungan berikutnya cukup pakai <b>PIN 6 angka</b>.
-            </div>
-          ` : ''}
           <div>
             <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Email Akun Supabase</label>
-            <input id="login-email" type="email" required class="gr-input" placeholder="Masukkan email Owner..." />
+            <input id="login-email" type="email" required autocomplete="email" class="gr-input" placeholder="Masukkan email akun Supabase..." />
           </div>
           <div>
-            <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Password Akun Supabase</label>
-            <input id="login-password" type="password" required class="gr-input" placeholder="Password yang dibuat di Supabase Auth" />
+            <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Password</label>
+            <input id="login-password" type="password" required autocomplete="current-password" class="gr-input" placeholder="Masukkan password akun..." />
           </div>
           <div id="login-error" class="hidden p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-700 dark:text-rose-300 text-xs font-semibold"></div>
           <div class="flex items-center justify-between gap-2 pt-1">
-            <button type="button" onclick="openPinKeypadModal()" class="px-4 py-2.5 rounded-xl bg-[var(--bg-soft)] text-xs font-bold">← Keypad PIN</button>
+            <button type="button" onclick="openPinKeypadModal()" class="px-4 py-2.5 rounded-xl bg-[var(--bg-soft)] text-xs font-bold">Kembali</button>
             <button id="btn-submit-login" type="submit" class="gr-btn-primary px-6 py-2.5 text-xs flex-1">Aktifkan &amp; Masuk Beranda</button>
           </div>
         </form>
@@ -1495,8 +1418,9 @@
 
       try {
         const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
-        if (error) throw new Error(error.message === 'Invalid login credentials' ? 'Email atau password akun Supabase salah.' : error.message);
+        if (error) throw new Error(error.message === 'Invalid login credentials' ? 'Email atau password salah.' : error.message);
 
+        // Verify role in user_roles table
         const { data: roleRow, error: roleErr } = await supabaseClient
           .from('user_roles')
           .select('*')
@@ -1513,10 +1437,9 @@
         state.user = data.user;
         state.profile = roleRow;
         state.role = roleRow.role;
-        state.hasActiveOwnerSession = true;
 
         closeModal();
-        showToast('Perangkat aktif! Berikutnya cukup masuk pakai PIN 6 angka.', 'success');
+        showToast(`Selamat datang, ${roleRow.full_name || 'Owner'}!`, 'success');
         await enterApp('beranda');
       } catch (err) {
         errBox.textContent = err.message || 'Gagal masuk ke Supabase.';
@@ -1535,12 +1458,15 @@
 
     async function handleLogout() {
       if (supabaseClient) {
+        if (realtimeChannel) {
+          try { await supabaseClient.removeChannel(realtimeChannel); } catch (e) {}
+          realtimeChannel = null;
+        }
         await supabaseClient.auth.signOut();
       }
       state.user = null;
       state.profile = null;
       state.role = 'viewer';
-      state.hasActiveOwnerSession = false;
       state.wallets = [];
       state.transactions = [];
       state.inventory = [];
@@ -1553,30 +1479,33 @@
       state.userRoles = [];
       closeModal();
       returnToHero();
-      showToast('Berhasil keluar dari sesi cloud perangkat ini.', 'info');
+      showToast('Berhasil keluar dari sesi Owner.', 'info');
     }
 
     function returnToHero() {
-      showSkeleton('hero');
-      setTimeout(() => {
-        document.getElementById('app-shell').classList.add('hidden');
-        document.getElementById('hero-front-screen').classList.remove('hidden');
-        checkExistingSession();
-        setTimeout(hideSkeleton, 220);
-      }, 220);
+      sessionStorage.removeItem(SS_IN_APP_KEY);
+      sessionStorage.removeItem(SS_ACTIVE_TAB_KEY);
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('hero-front-screen').classList.remove('hidden');
     }
 
-    async function enterApp(initialTab) {
+    async function enterApp(initialTab, skipSkeleton = false) {
+      const targetTab = isInternal() ? (initialTab || 'beranda') : 'katalog';
+      sessionStorage.setItem(SS_IN_APP_KEY, '1');
+      sessionStorage.setItem(SS_ACTIVE_TAB_KEY, targetTab);
+
       document.getElementById('hero-front-screen').classList.add('hidden');
-      showSkeleton('dashboard');
+      if (!skipSkeleton) {
+        document.getElementById('skeleton-overlay').classList.remove('hidden');
+      }
 
       updateRoleUI();
       await syncAllData(false);
 
+      document.getElementById('skeleton-overlay').classList.add('hidden');
       document.getElementById('app-shell').classList.remove('hidden');
-      const targetTab = isInternal() ? (initialTab || 'beranda') : 'katalog';
-      navigateTo(targetTab, false);
-      setTimeout(hideSkeleton, 180);
+
+      navigateTo(targetTab);
     }
 
     function updateRoleUI() {
@@ -1598,7 +1527,7 @@
       });
     }
 
-    function navigateTo(tab, animate = true) {
+    function navigateTo(tab) {
       const lockedTabs = ['beranda', 'so', 'belanja', 'hpp', 'branding'];
       if (!isInternal() && lockedTabs.includes(tab)) {
         showToast('Fitur terkunci RLS. Masukkan PIN Owner untuk membuka.', 'error');
@@ -1606,26 +1535,12 @@
         return;
       }
 
-      const oldIdx = TAB_ORDER.indexOf(state.activeTab);
-      const newIdx = TAB_ORDER.indexOf(tab);
-      const slideClass = newIdx >= oldIdx ? 'view-slide-right' : 'view-slide-left';
-
-      state.prevTab = state.activeTab;
       state.activeTab = tab;
-
-      document.querySelectorAll('.view-panel').forEach((p) => {
-        p.classList.add('hidden');
-        p.classList.remove('view-slide-right', 'view-slide-left');
-      });
-
+      sessionStorage.setItem(SS_IN_APP_KEY, '1');
+      sessionStorage.setItem(SS_ACTIVE_TAB_KEY, tab);
+      document.querySelectorAll('.view-panel').forEach((p) => p.classList.add('hidden'));
       const activeEl = document.getElementById('view-' + tab);
-      if (activeEl) {
-        activeEl.classList.remove('hidden');
-        if (animate && state.prevTab !== tab) {
-          void activeEl.offsetWidth;
-          activeEl.classList.add(slideClass);
-        }
-      }
+      if (activeEl) activeEl.classList.remove('hidden');
 
       document.querySelectorAll('[data-nav]').forEach((btn) => {
         btn.classList.toggle('active', btn.dataset.nav === tab);
@@ -1641,17 +1556,23 @@
     // =========================================================================
     // DATA SYNCHRONIZATION (SUPABASE CLOUD)
     // =========================================================================
-    async function syncAllData(notify = false) {
+    async function syncAllData(notify = false, silent = false) {
       if (!supabaseClient) {
         if (notify) showToast('Supabase Anon Key belum dipasang.', 'error');
         return;
       }
       if (isSyncing) return;
-
       isSyncing = true;
-      setSyncSpinning(true);
+
+      const syncWrap = document.getElementById('sync-icon-wrap');
+      const syncBtn = document.getElementById('btn-sync-now');
+      if (!silent) {
+        if (syncWrap) syncWrap.classList.add('animate-spin');
+        if (syncBtn) syncBtn.disabled = true;
+      }
 
       try {
+        // 1. Public data (always loaded for both Viewers and Owner)
         const [pubInfoRes, catRes] = await Promise.all([
           supabaseClient.from('public_business_info').select('*').maybeSingle(),
           supabaseClient.from('catalog_items').select('*').order('sort_order', { ascending: true }).order('created_at', { ascending: false })
@@ -1663,6 +1584,7 @@
         if (catRes.error) throw catRes.error;
         state.catalogItems = catRes.data || [];
 
+        // 2. Internal data (strictly loaded only when authenticated as Owner/Developer)
         if (isInternal()) {
           const [
             settingsRes,
@@ -1707,10 +1629,13 @@
         if (notify) showToast('Data tersinkron dengan Supabase.', 'success');
       } catch (err) {
         console.error('Sync error:', err);
-        showToast('Gagal sinkron data: ' + (err.message || 'Periksa koneksi Supabase'), 'error');
+        if (!silent) {
+          showToast('Gagal sinkron data: ' + (err.message || 'Periksa koneksi Supabase'), 'error');
+        }
       } finally {
         isSyncing = false;
-        setSyncSpinning(false);
+        if (syncWrap) syncWrap.classList.remove('animate-spin');
+        if (syncBtn) syncBtn.disabled = false;
       }
     }
 
@@ -1728,7 +1653,7 @@
     }
 
     // =========================================================================
-    // BERANDA & SALDO MULTI-WALLET
+    // RENDER: BERANDA & SALDO MULTI-WALLET
     // =========================================================================
     function renderBeranda() {
       const totalSaldo = state.wallets.reduce((sum, w) => sum + Number(w.balance || 0), 0);
@@ -1757,11 +1682,13 @@
       document.getElementById('kpi-catalog-count').textContent = `${publishedCatalog} menu katalog publik`;
       document.getElementById('mobile-pending-req-label').textContent = `${pendingReqs} menunggu persetujuan`;
 
+      // Sidebar balance card
       document.getElementById('sidebar-total-balance').textContent = fmtRp(totalSaldo);
       document.getElementById('sidebar-wallet-summary').textContent = state.wallets.length
         ? state.wallets.slice(0, 2).map((w) => `${w.name}: ${fmtRp(w.balance)}`).join(' • ')
         : 'Belum ada dompet';
 
+      // Wallets list
       const wList = document.getElementById('wallets-list');
       if (!state.wallets.length) {
         wList.innerHTML = `<div class="p-6 text-center rounded-2xl bg-[var(--bg-soft)] text-xs text-[var(--text-muted)]">Belum ada dompet. Klik <b>+ Dompet</b> untuk menambahkan kas Tunai, Bank, atau E-Wallet.</div>`;
@@ -1773,11 +1700,14 @@
               <div class="font-bold text-sm">${esc(w.name)}</div>
               <span class="inline-block mt-0.5 text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-gold/20 text-goldDark dark:text-gold">${typeLabel[w.wallet_type] || w.wallet_type}</span>
             </div>
-            <div class="text-right font-extrabold text-sm">${fmtRp(w.balance)}</div>
+            <div class="text-right">
+              <div class="font-extrabold text-sm">${fmtRp(w.balance)}</div>
+            </div>
           </div>
         `).join('');
       }
 
+      // Transactions list
       const txList = document.getElementById('transactions-list');
       if (!state.transactions.length) {
         txList.innerHTML = `<div class="p-6 text-center rounded-2xl bg-[var(--bg-soft)] text-xs text-[var(--text-muted)]">Belum ada riwayat mutasi kas.</div>`;
@@ -1836,6 +1766,7 @@
 
     async function saveWallet(e) {
       e.preventDefault();
+      markLocalWrite();
       const name = document.getElementById('w-name').value.trim();
       const wallet_type = document.getElementById('w-type').value;
       const balance = Number(document.getElementById('w-balance').value) || 0;
@@ -1894,6 +1825,7 @@
 
     async function saveTransaction(e) {
       e.preventDefault();
+      markLocalWrite();
       const payload = {
         wallet_id: document.getElementById('tx-wallet').value,
         tx_type: document.getElementById('tx-type').value,
@@ -1912,6 +1844,7 @@
 
     async function deleteTransaction(id) {
       if (!confirm('Hapus mutasi ini? Saldo dompet akan otomatis dikembalikan.')) return;
+      markLocalWrite();
       const { error } = await supabaseClient.from('wallet_transactions').delete().eq('id', id);
       if (error) return showToast('Gagal menghapus mutasi: ' + error.message, 'error');
       showToast('Mutasi dihapus & saldo disesuaikan.', 'success');
@@ -1919,7 +1852,7 @@
     }
 
     // =========================================================================
-    // STOCK OPNAME (S.O)
+    // RENDER & ACTIONS: STOCK OPNAME (S.O)
     // =========================================================================
     function renderInventory() {
       const q = (document.getElementById('so-search-input')?.value || '').toLowerCase();
@@ -1948,7 +1881,9 @@
               </div>
             </div>
             <div class="flex items-center gap-2.5">
-              <div class="font-extrabold text-sm">${fmtNum(item.current_stock)} ${esc(item.unit)}</div>
+              <div class="text-right">
+                <div class="font-extrabold text-sm">${fmtNum(item.current_stock)} ${esc(item.unit)}</div>
+              </div>
               <button type="button" onclick="openStockOpnameModal('${item.id}')" class="px-2.5 py-1.5 rounded-lg gr-btn-gold text-[11px]">S.O</button>
               <button type="button" onclick="openInventoryModal('${item.id}')" class="p-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-soft)]"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
             </div>
@@ -2011,7 +1946,7 @@
               <input id="inv-min" type="number" step="any" required value="${item?.min_stock ?? 0}" class="gr-input" />
             </div>
             <div class="col-span-2">
-              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Harga Satuan Terakhir (Rp)</label>
+              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Harga Satuan Terakhir (Rp per satuan di atas)</label>
               <input id="inv-price" type="number" step="any" required value="${item?.last_unit_price ?? 0}" class="gr-input" />
             </div>
           </div>
@@ -2026,6 +1961,7 @@
 
     async function saveInventoryItem(e, editId) {
       e.preventDefault();
+      markLocalWrite();
       const payload = {
         name: document.getElementById('inv-name').value.trim(),
         category: document.getElementById('inv-category').value.trim() || 'Bahan Baku',
@@ -2046,6 +1982,7 @@
 
     async function deleteInventoryItem(id) {
       if (!confirm('Hapus bahan baku ini beserta riwayat S.O-nya?')) return;
+      markLocalWrite();
       const { error } = await supabaseClient.from('inventory_items').delete().eq('id', id);
       if (error) return showToast('Gagal menghapus: ' + error.message, 'error');
       closeModal();
@@ -2059,7 +1996,7 @@
         return openInventoryModal();
       }
       const options = state.inventory.map((i) =>
-        `<option value="${i.id}" data-stock="${i.current_stock}" ${i.id === preselectId ? 'selected' : ''}>${esc(i.name)} (Sistem: ${fmtNum(i.current_stock)} ${esc(i.unit)})</option>`
+        `<option value="${i.id}" data-stock="${i.current_stock}" data-unit="${esc(i.unit)}" ${i.id === preselectId ? 'selected' : ''}>${esc(i.name)} (Sistem: ${fmtNum(i.current_stock)} ${esc(i.unit)})</option>`
       ).join('');
 
       openModal(
@@ -2101,6 +2038,7 @@
 
     async function saveStockOpname(e) {
       e.preventDefault();
+      markLocalWrite();
       const payload = {
         item_id: document.getElementById('so-item-select').value,
         system_stock: Number(document.getElementById('so-sys-stock').value) || 0,
@@ -2116,7 +2054,7 @@
     }
 
     // =========================================================================
-    // BELANJA & NOTA (TERKORELASI S.O + WALLET + BUCKET RECEIPTS)
+    // RENDER & ACTIONS: BELANJA & NOTA (TERKORELASI KE S.O & WALLET)
     // =========================================================================
     function renderPurchases() {
       const grid = document.getElementById('purchases-list');
@@ -2254,6 +2192,7 @@
 
     async function savePurchase(e) {
       e.preventDefault();
+      markLocalWrite();
       const btn = document.getElementById('btn-save-purchase');
       btn.disabled = true;
       btn.textContent = 'Menyimpan...';
@@ -2274,6 +2213,7 @@
         const supplier = document.getElementById('pur-supplier').value.trim();
         const notes = document.getElementById('pur-notes').value.trim();
 
+        // Optional receipt upload to private bucket 'receipts'
         let receiptPath = '';
         const fileInput = document.getElementById('pur-receipt-file');
         if (fileInput.files && fileInput.files[0]) {
@@ -2285,6 +2225,7 @@
           receiptPath = path;
         }
 
+        // 1. Insert purchase header
         const { data: purchase, error: purErr } = await supabaseClient
           .from('purchases')
           .insert({
@@ -2299,10 +2240,12 @@
           .single();
         if (purErr) throw purErr;
 
+        // 2. Insert purchase_items (SQL trigger automatically updates inventory_items!)
         const itemsPayload = items.map((it) => ({ ...it, purchase_id: purchase.id }));
         const { error: itemsErr } = await supabaseClient.from('purchase_items').insert(itemsPayload);
         if (itemsErr) throw itemsErr;
 
+        // 3. Optional wallet expense deduction
         if (walletId && totalAmount > 0 && document.getElementById('pur-deduct-wallet').checked) {
           const { error: txErr } = await supabaseClient.from('wallet_transactions').insert({
             wallet_id: walletId,
@@ -2335,7 +2278,7 @@
     }
 
     // =========================================================================
-    // KALKULATOR HPP
+    // RENDER & ACTIONS: KALKULATOR HPP
     // =========================================================================
     function renderHpp() {
       const grid = document.getElementById('hpp-list');
@@ -2514,6 +2457,7 @@
 
     async function saveHpp(e) {
       e.preventDefault();
+      markLocalWrite();
       const calc = recalcHpp();
       const rows = Array.from(document.querySelectorAll('.hpp-row'));
       if (!rows.length) return showToast('Tambahkan minimal 1 bahan resep.', 'error');
@@ -2553,6 +2497,7 @@
 
     async function deleteHpp(id) {
       if (!confirm('Hapus perhitungan HPP ini?')) return;
+      markLocalWrite();
       const { error } = await supabaseClient.from('hpp_recipes').delete().eq('id', id);
       if (error) return showToast('Gagal menghapus HPP: ' + error.message, 'error');
       showToast('Resep HPP dihapus.', 'info');
@@ -2560,7 +2505,7 @@
     }
 
     // =========================================================================
-    // KATALOG MENU PUBLIK + WHATSAPP BISNIS
+    // RENDER & ACTIONS: KATALOG MENU PUBLIK + WHATSAPP BISNIS
     // =========================================================================
     function renderCatalog() {
       const waRaw = state.businessInfo?.whatsapp_number || '';
@@ -2577,10 +2522,11 @@
       } else {
         waBox.innerHTML = `
           <span class="text-[var(--text-muted)]">Kontak WhatsApp bisnis belum diatur oleh Owner Galery Rasa.</span>
-          ${isInternal() ? `<button type="button" onclick="openSettingsModal()" class="font-bold text-goldDark dark:text-gold underline">Atur Nomor WA</button>` : ''}
+          ${isInternal() ? `<button type="button" onclick="openSettingsModal('bisnis')" class="font-bold text-goldDark dark:text-gold underline">Atur Nomor WA</button>` : ''}
         `;
       }
 
+      // Categories
       const cats = ['Semua', ...new Set(state.catalogItems.map((c) => c.category || 'Snack'))];
       if (!cats.includes(state.catalogCategory)) state.catalogCategory = 'Semua';
 
@@ -2703,6 +2649,7 @@
 
     async function saveCatalogItem(e, editId, recipeId) {
       e.preventDefault();
+      markLocalWrite();
       const btn = document.getElementById('btn-save-cat');
       btn.disabled = true;
       btn.textContent = 'Menyimpan...';
@@ -2752,6 +2699,7 @@
 
     async function deleteCatalogItem(id) {
       if (!confirm('Hapus menu ini dari katalog?')) return;
+      markLocalWrite();
       const { error } = await supabaseClient.from('catalog_items').delete().eq('id', id);
       if (error) return showToast('Gagal menghapus menu: ' + error.message, 'error');
       closeModal();
@@ -2760,12 +2708,13 @@
     }
 
     function copyCatalogLink() {
-      const url = window.location.origin + window.location.pathname + '?mode=katalog';
+      const base = window.location.origin + window.location.pathname;
+      const url = base + '?mode=katalog';
       navigator.clipboard?.writeText(url).then(() => showToast('Link Katalog Publik disalin!', 'success'));
     }
 
     // =========================================================================
-    // BRANDING & COPYWRITING
+    // RENDER & ACTIONS: BRANDING & COPYWRITING
     // =========================================================================
     function renderBranding() {
       if (state.brandKit) {
@@ -2805,6 +2754,7 @@
 
     async function saveBrandKit(e) {
       e.preventDefault();
+      markLocalWrite();
       const payload = {
         id: 1,
         tagline: document.getElementById('bk-tagline').value.trim(),
@@ -2855,6 +2805,7 @@
 
     async function saveCopywriting(e) {
       e.preventDefault();
+      markLocalWrite();
       const { error } = await supabaseClient.from('copywritings').insert({
         title: document.getElementById('cw-title').value.trim(),
         category: document.getElementById('cw-cat').value.trim() || 'Promo',
@@ -2869,6 +2820,7 @@
 
     async function deleteCopywriting(id) {
       if (!confirm('Hapus copywriting ini?')) return;
+      markLocalWrite();
       const { error } = await supabaseClient.from('copywritings').delete().eq('id', id);
       if (error) return showToast('Gagal menghapus: ' + error.message, 'error');
       showToast('Konten dihapus.', 'info');
@@ -2882,7 +2834,7 @@
     }
 
     // =========================================================================
-    // VIEWER ACCESS REQUEST & SETTINGS MODAL (TERMASUK LOGO PROFIL & PIN)
+    // VIEWER ACCESS REQUEST & SETTINGS MODAL
     // =========================================================================
     function openAccessRequestModal() {
       if (!supabaseClient) return openSupabaseSetupModal();
@@ -2911,6 +2863,7 @@
 
     async function submitAccessRequest(e) {
       e.preventDefault();
+      markLocalWrite();
       const { error } = await supabaseClient.from('access_requests').insert({
         requester_name: document.getElementById('req-name').value.trim(),
         contact: document.getElementById('req-contact').value.trim(),
@@ -2930,7 +2883,7 @@
         `
         <form onsubmit="saveSupabaseConfig(event)" class="space-y-4">
           <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs leading-relaxed">
-            Ambil <b>Anon / Publishable Key</b> dari Supabase Dashboard → tombol hijau <b>Connect</b> atau <b>Project Settings → API Keys</b>.
+            Ambil <b>Anon / Publishable Key</b> dari Supabase Dashboard → klik tombol hijau <b>Connect</b> di bagian atas atau <b>Project Settings → API</b>.
             <br/><span class="text-[11px] opacity-80">Tips: Tempel juga key yang sama pada variabel <code>DEFAULT_SUPABASE_ANON_KEY</code> di <code>index.html</code> GitHub agar pembeli publik langsung melihat Katalog Menu.</span>
           </div>
           <div>
@@ -2956,6 +2909,7 @@
 
       if (!initSupabase()) return showToast('URL/Key tidak valid.', 'error');
 
+      // Quick connectivity test on public_business_info
       const { error } = await supabaseClient.from('public_business_info').select('business_name').limit(1);
       if (error) {
         showToast('Koneksi gagal: ' + error.message, 'error');
@@ -2966,12 +2920,14 @@
       await checkExistingSession();
       if (!document.getElementById('app-shell').classList.contains('hidden')) {
         await syncAllData(false);
+        await setupRealtime();
       }
     }
 
-    function openSettingsModal() {
+    function openSettingsModal(defaultTab = 'bisnis') {
       const internal = isInternal();
       const cfg = getSupabaseConfig();
+      const currentPin = getOwnerPin();
 
       const reqHtml = state.accessRequests.length
         ? state.accessRequests.map((r) => `
@@ -3001,7 +2957,7 @@
 
       openModal(
         'Pengaturan Galery Rasa',
-        internal ? `Login sebagai ${state.profile?.email || state.user?.email}` : 'Pengaturan tampilan & koneksi',
+        internal ? `Sesi ${state.role.toUpperCase()} aktif • Realtime tersambung` : 'Pengaturan tampilan & koneksi',
         `
         <div class="space-y-5">
           ${internal ? `
@@ -3024,37 +2980,12 @@
               <button type="submit" class="gr-btn-gold w-full py-2.5 text-xs">Simpan Profil Bisnis</button>
             </form>
 
-            <div class="space-y-3 pb-4 border-b border-[var(--border-soft)]">
-              <div class="font-extrabold text-xs uppercase tracking-wider text-goldDark dark:text-gold">Logo Profil &amp; Ikon PWA</div>
-              <div class="flex items-center gap-3 p-3 rounded-xl bg-[var(--bg-soft)]">
-                <div class="w-12 h-12 rounded-full bg-[#F5EED8] border-2 border-gold overflow-hidden shrink-0">
-                  <img src="${esc(getActiveLogoSrc())}" alt="Logo" class="gr-brand-logo w-full h-full object-cover scale-[1.06]" onerror="applyLogoFallback(this)" />
-                </div>
-                <div class="flex-1 min-w-0 text-xs">
-                  <div class="font-bold">Sumber Utama: <code>./Logo.jpeg</code></div>
-                  <div class="text-[11px] text-[var(--text-muted)]">Upload <code>Logo.jpeg</code> sejajar <code>index.html</code> di GitHub agar tampil di semua perangkat.</div>
-                </div>
-              </div>
-              <div class="flex flex-wrap gap-2">
-                <label class="flex-1 text-center cursor-pointer py-2 px-3 rounded-xl bg-[var(--bg-soft)] border border-[var(--border-soft)] font-bold text-xs">
-                  Ganti Logo Lokal
-                  <input type="file" accept="image/*" class="hidden" onchange="handleUploadCustomLogo(this)" />
-                </label>
-                <button type="button" onclick="resetCustomLogo()" class="py-2 px-3 rounded-xl bg-[var(--bg-soft)] border border-[var(--border-soft)] font-bold text-xs">Reset</button>
-              </div>
-              <div class="flex gap-2">
-                <button type="button" onclick="downloadPwaIconFromLogo(192)" class="flex-1 py-2 px-3 rounded-xl border border-gold/40 bg-gold/10 text-goldDark dark:text-gold font-bold text-[11px]">Unduh icon-192.png</button>
-                <button type="button" onclick="downloadPwaIconFromLogo(512)" class="flex-1 py-2 px-3 rounded-xl border border-gold/40 bg-gold/10 text-goldDark dark:text-gold font-bold text-[11px]">Unduh icon-512.png</button>
-              </div>
-            </div>
-
-            <form onsubmit="saveCustomPin(event)" class="space-y-3 pb-4 border-b border-[var(--border-soft)]">
-              <div class="font-extrabold text-xs uppercase tracking-wider text-goldDark dark:text-gold">PIN Cepat Perangkat Ini (6 Angka)</div>
+            <form onsubmit="saveLocalOwnerPin(event)" class="space-y-2.5 pb-4 border-b border-[var(--border-soft)]">
+              <div class="font-extrabold text-xs uppercase tracking-wider text-goldDark dark:text-gold">Keamanan PIN Cepat Perangkat Ini</div>
               <div class="flex items-center gap-2">
-                <input id="set-new-pin" type="password" inputmode="numeric" pattern="\\d{6}" maxlength="6" required class="gr-input tracking-[0.35em] font-bold text-center" placeholder="6 digit baru" />
+                <input id="set-owner-pin" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required value="${esc(currentPin)}" class="gr-input font-mono tracking-widest text-center font-bold" placeholder="6 digit angka" />
                 <button type="submit" class="gr-btn-primary px-4 py-2.5 text-xs shrink-0">Ubah PIN</button>
               </div>
-              <p class="text-[11px] text-[var(--text-muted)]">PIN default awal adalah <b>010125</b>. PIN baru disimpan di perangkat ini.</p>
             </form>
 
             <div class="space-y-2.5 pb-4 border-b border-[var(--border-soft)]">
@@ -3072,7 +3003,7 @@
             <div class="font-extrabold text-xs uppercase tracking-wider text-goldDark dark:text-gold">Sistem &amp; Cloud</div>
             <div class="p-3 rounded-xl bg-[var(--bg-soft)] text-xs flex items-center justify-between gap-2">
               <div class="truncate">
-                <div class="font-bold">Supabase Cloud</div>
+                <div class="font-bold">Supabase Cloud &amp; Realtime</div>
                 <div class="text-[11px] text-[var(--text-muted)] truncate">${esc(cfg.url)}</div>
               </div>
               <button type="button" onclick="openSupabaseSetupModal()" class="px-3 py-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-soft)] font-bold text-xs shrink-0">Ubah Key</button>
@@ -3082,7 +3013,7 @@
               <button type="button" onclick="toggleTheme()" class="flex-1 py-2.5 px-3 rounded-xl bg-[var(--bg-soft)] border border-[var(--border-soft)] font-bold text-xs">Mode Gelap / Terang</button>
               ${internal
                 ? `<button type="button" onclick="handleLogout()" class="flex-1 py-2.5 px-3 rounded-xl bg-rose-500/15 text-rose-700 dark:text-rose-300 font-bold text-xs">Keluar (Logout)</button>`
-                : `<button type="button" onclick="openPinKeypadModal()" class="flex-1 py-2.5 px-3 rounded-xl gr-btn-primary text-xs">Masuk PIN Owner</button>`
+                : `<button type="button" onclick="openPinKeypadModal()" class="flex-1 py-2.5 px-3 rounded-xl gr-btn-primary text-xs">Masuk Owner</button>`
               }
             </div>
           </div>
@@ -3091,17 +3022,17 @@
       );
     }
 
-    function saveCustomPin(e) {
+    function saveLocalOwnerPin(e) {
       e.preventDefault();
-      const val = document.getElementById('set-new-pin').value.trim();
-      if (!/^\d{6}$/.test(val)) return showToast('PIN harus tepat 6 digit angka.', 'error');
-      localStorage.setItem(LS_OWNER_PIN_KEY, val);
-      document.getElementById('set-new-pin').value = '';
-      showToast('PIN 6 angka berhasil diperbarui!', 'success');
+      const val = document.getElementById('set-owner-pin').value.replace(/\D/g, '');
+      if (val.length !== 6) return showToast('PIN harus tepat 6 digit angka.', 'error');
+      localStorage.setItem(LS_PIN_KEY, val);
+      showToast('PIN 6 angka perangkat ini berhasil diperbarui!', 'success');
     }
 
     async function saveBusinessSettings(e) {
       e.preventDefault();
+      markLocalWrite();
       const payload = {
         id: 1,
         business_name: document.getElementById('set-biz-name').value.trim(),
@@ -3116,11 +3047,12 @@
     }
 
     async function updateReqStatus(id, status) {
+      markLocalWrite();
       const { error } = await supabaseClient.from('access_requests').update({ status }).eq('id', id);
       if (error) return showToast('Gagal memperbarui status: ' + error.message, 'error');
       showToast(`Permintaan ditandai ${status}.`, 'success');
       await syncAllData(false);
-      openSettingsModal();
+      openSettingsModal('akses');
     }
 
     // =========================================================================
@@ -3140,9 +3072,9 @@
       document.getElementById('btn-pwa-install-hero')?.classList.add('hidden');
     }
 
-    if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
+    if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
+        navigator.serviceWorker.register('./sw.js').catch((err) => console.warn('SW register:', err));
       });
     }
 
@@ -3151,15 +3083,20 @@
     // =========================================================================
     document.addEventListener('DOMContentLoaded', async () => {
       applySavedTheme();
-      applyBrandLogos();
       lucide.createIcons();
-      const ok = initSupabase();
-      if (ok) {
-        await checkExistingSession();
+      const ready = initSupabase();
+      if (ready) {
+        const hasSession = await checkExistingSession();
         const params = new URLSearchParams(window.location.search);
+        const wasInApp = sessionStorage.getItem(SS_IN_APP_KEY) === '1';
+        const savedTab = sessionStorage.getItem(SS_ACTIVE_TAB_KEY) || 'beranda';
+
         if (params.get('mode') === 'katalog') {
-          state.role = 'viewer';
-          await enterApp('katalog');
+          await enterAsViewer();
+        } else if (wasInApp && hasSession && isInternal()) {
+          await enterApp(savedTab, true);
+        } else if (wasInApp && !hasSession) {
+          await enterApp('katalog', true);
         }
       }
     });
