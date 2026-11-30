@@ -85,7 +85,14 @@
       overflow-x: hidden;
     }
 
-    .hidden {
+    /* Hanya paksa sembunyi untuk container utama agar tidak bentrok dengan Tailwind lg:flex / sm:inline-flex */
+    #hero-front-screen.hidden,
+    #skeleton-overlay.hidden,
+    #skeleton-for-dashboard.hidden,
+    #skeleton-for-hero.hidden,
+    #app-shell.hidden,
+    #modal-backdrop.hidden,
+    .view-panel.hidden {
       display: none !important;
     }
 
@@ -143,6 +150,62 @@
 
     .gr-btn-gold:hover { opacity: 0.94; }
     .gr-btn-gold:active { transform: scale(0.98); }
+
+    /* Keypad PIN 6 Angka */
+    .pin-dot {
+      width: 15px;
+      height: 15px;
+      border-radius: 9999px;
+      border: 2px solid rgba(197, 155, 71, 0.55);
+      background: transparent;
+      transition: all 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .pin-dot.filled {
+      background: #231811;
+      border-color: #231811;
+      transform: scale(1.15);
+    }
+    html.dark .pin-dot.filled {
+      background: #D8B263;
+      border-color: #D8B263;
+    }
+    .pin-dot.error {
+      background: #DC2626;
+      border-color: #DC2626;
+    }
+
+    .pin-key {
+      height: 54px;
+      border-radius: 1rem;
+      background-color: var(--bg-soft);
+      border: 1px solid var(--border-soft);
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .pin-key:hover {
+      border-color: #C59B47;
+    }
+    .pin-key:active {
+      transform: scale(0.94);
+      background-color: rgba(197, 155, 71, 0.25);
+    }
+
+    @keyframes pinShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(6px); }
+    }
+    .pin-shake {
+      animation: pinShake 0.36s ease-in-out;
+    }
 
     /* Hero 2-Panel Solid Layout */
     #hero-front-screen {
@@ -351,7 +414,7 @@
             Usaha Besar Dimulai dari Catatan yang Rapi &amp; Langkah yang Berani
           </h1>
           <p class="text-sm text-[var(--text-muted)]">
-            Masuk sebagai <b>Owner / Developer</b> untuk operasional penuh atau lihat <b>Katalog Menu Publik</b> sebagai pengunjung.
+            Masuk sebagai <b>Owner / Developer</b> dengan <b>PIN 6 Angka</b> atau lihat <b>Katalog Menu Publik</b> sebagai pengunjung.
           </p>
         </div>
 
@@ -361,9 +424,9 @@
             <i data-lucide="arrow-right" class="w-5 h-5"></i>
           </button>
 
-          <button id="btn-hero-resume" type="button" onclick="resumeActiveSession()" class="hidden w-full py-3.5 px-5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 font-bold text-sm flex items-center justify-center gap-2">
-            <i data-lucide="shield-check" class="w-4 h-4"></i>
-            <span id="hero-resume-label">Lanjut Sesi Owner Aktif</span>
+          <button id="btn-hero-pin-quick" type="button" onclick="openPinKeypadModal()" class="hidden w-full py-3.5 px-5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 font-bold text-sm flex items-center justify-center gap-2">
+            <i data-lucide="key-round" class="w-4 h-4"></i>
+            <span id="hero-pin-quick-label">Buka Cepat Owner (PIN 6 Angka)</span>
           </button>
 
           <button id="btn-pwa-install-hero" type="button" onclick="triggerPwaInstall()" class="hidden w-full py-3 px-5 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-card)] font-bold text-sm flex items-center justify-center gap-2">
@@ -373,7 +436,7 @@
         </div>
 
         <div class="pt-2 flex items-center justify-between text-[11px] text-[var(--text-muted)] border-t border-[var(--border-soft)]">
-          <span>Terproteksi RLS Supabase</span>
+          <span>PIN 6 Angka + RLS Supabase</span>
           <button type="button" onclick="toggleTheme()" class="inline-flex items-center gap-1.5 font-semibold hover:underline">
             <i data-lucide="sun-moon" class="w-3.5 h-3.5"></i>
             Ganti Tema
@@ -473,16 +536,23 @@
   <!-- 3. MAIN APPLICATION SHELL (ADAPTIF MOBILE & DESKTOP)                   -->
   <!-- ====================================================================== -->
   <div id="app-shell" class="hidden min-h-[100dvh] flex flex-col lg:flex-row">
-    <!-- Desktop Left Sidebar -->
+    <!-- Desktop Left Sidebar (Muncul penuh di layar >= 1024px) -->
     <aside class="hidden lg:flex lg:flex-col w-[276px] shrink-0 sticky top-0 h-[100dvh] bg-[var(--bg-card)] border-r border-[var(--border-soft)] p-5 justify-between">
       <div class="space-y-6">
-        <div class="flex items-center gap-3 px-1">
-          <img src="./icon-192.png" onerror="this.style.display='none'" alt="Galery Rasa" class="w-11 h-11 rounded-full border-2 border-gold object-cover" />
+        <button type="button" onclick="navigateTo(isInternal() ? 'beranda' : 'katalog')" class="flex items-center gap-3 px-1 text-left w-full hover:opacity-90">
+          <div class="w-11 h-11 rounded-full p-0.5 bg-[#F7F2E7] border-2 border-gold shrink-0 flex items-center justify-center overflow-hidden">
+            <svg viewBox="0 0 120 120" class="w-full h-full" aria-hidden="true">
+              <circle cx="60" cy="60" r="55" fill="#F7F2E7" stroke="#231811" stroke-width="3.5"/>
+              <text x="60" y="53" text-anchor="middle" font-family="Playfair Display, Georgia, serif" font-size="22" font-weight="800" font-style="italic" fill="#231811">Galery</text>
+              <text x="60" y="76" text-anchor="middle" font-family="Playfair Display, Georgia, serif" font-size="22" font-weight="800" font-style="italic" fill="#9A742B">Rasa</text>
+              <text x="60" y="95" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="8" font-weight="800" letter-spacing="1.2" fill="#6B4C1E">EST. 2025</text>
+            </svg>
+          </div>
           <div>
             <div class="font-extrabold text-base leading-tight">Galery Rasa</div>
-            <div class="text-xs text-[var(--text-muted)]">Dashboard Bisnis F&amp;B</div>
+            <div class="text-xs text-[var(--text-muted)]">Dashboard Web &amp; Mobile</div>
           </div>
-        </div>
+        </button>
 
         <nav class="space-y-1.5" aria-label="Navigasi Utama">
           <button type="button" data-nav="beranda" onclick="navigateTo('beranda')" class="sidebar-btn">
@@ -531,7 +601,13 @@
       <header class="sticky top-0 z-30 bg-[var(--bg-card)]/95 backdrop-blur-md border-b border-[var(--border-soft)] px-4 lg:px-8 py-3.5">
         <div class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-3 min-w-0">
-            <img src="./icon-192.png" onerror="this.style.display='none'" alt="Logo" class="w-9 h-9 rounded-full border border-gold lg:hidden shrink-0" />
+            <button type="button" onclick="navigateTo(isInternal() ? 'beranda' : 'katalog')" class="lg:hidden w-9 h-9 rounded-full p-0.5 bg-[#F7F2E7] border border-gold shrink-0 flex items-center justify-center overflow-hidden">
+              <svg viewBox="0 0 120 120" class="w-full h-full" aria-hidden="true">
+                <circle cx="60" cy="60" r="55" fill="#F7F2E7" stroke="#231811" stroke-width="4"/>
+                <text x="60" y="54" text-anchor="middle" font-family="Playfair Display, Georgia, serif" font-size="23" font-weight="800" font-style="italic" fill="#231811">Galery</text>
+                <text x="60" y="79" text-anchor="middle" font-family="Playfair Display, Georgia, serif" font-size="23" font-weight="800" font-style="italic" fill="#9A742B">Rasa</text>
+              </svg>
+            </button>
             <div class="min-w-0">
               <h2 id="header-page-title" class="text-base lg:text-xl font-extrabold truncate">Beranda &amp; Saldo</h2>
               <p id="header-page-subtitle" class="text-xs text-[var(--text-muted)] truncate">Ringkasan operasional &amp; kas Galery Rasa</p>
@@ -572,7 +648,7 @@
           </div>
           <div class="flex items-center gap-2">
             <button type="button" onclick="openAccessRequestModal()" class="px-3.5 py-1.5 rounded-lg gr-btn-gold text-xs">Minta Akses</button>
-            <button type="button" onclick="openOwnerLoginModal()" class="px-3.5 py-1.5 rounded-lg gr-btn-primary text-xs">Login Owner</button>
+            <button type="button" onclick="openPinKeypadModal()" class="px-3.5 py-1.5 rounded-lg gr-btn-primary text-xs">Masuk PIN Owner</button>
           </div>
         </div>
       </div>
@@ -826,7 +902,7 @@
       </main>
     </div>
 
-    <!-- Mobile Bottom Navigation (5 Tabs) -->
+    <!-- Mobile Bottom Navigation (5 Tabs - muncul khusus layar < 1024px) -->
     <nav class="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-[var(--bg-card)]/95 backdrop-blur-md border-t border-[var(--border-soft)] flex items-center px-1 pb-safe">
       <button type="button" data-nav="beranda" onclick="navigateTo('beranda')" class="mobile-tab-btn">
         <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
@@ -873,29 +949,37 @@
   <div id="toast-container" class="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-[60] flex flex-col gap-2 w-[92vw] max-w-md pointer-events-none"></div>
 
   <!-- ====================================================================== -->
-  <!-- 5. JAVASCRIPT + SUPABASE INTEGRATION                                   -->
+  <!-- 5. JAVASCRIPT + HYBRID PIN 6 ANGKA + SUPABASE INTEGRATION              -->
   <!-- ====================================================================== -->
   <script>
     // =========================================================================
     // KONFIGURASI SUPABASE GALERY RASA
-    // PENTING: Ganti DEFAULT_SUPABASE_ANON_KEY dengan Anon / Publishable Key
-    // dari Supabase Dashboard -> Connect / Project Settings -> API Keys!
+    // PENTING: Tempel Anon / Publishable Key dari Supabase Dashboard -> Connect
+    // / Project Settings -> API Keys di baris DEFAULT_SUPABASE_ANON_KEY!
     // =========================================================================
     const DEFAULT_SUPABASE_URL = 'https://oxbinbnaoattnruryiuc.supabase.co';
     const DEFAULT_SUPABASE_ANON_KEY = 'TEMPEL_ANON_PUBLIC_KEY_DI_SINI';
+    const DEFAULT_OWNER_PIN = '010125';
 
     const LS_URL_KEY = 'gr_supabase_url';
     const LS_ANON_KEY = 'gr_supabase_anon_key';
     const LS_THEME_KEY = 'gr_theme_mode';
+    const LS_OWNER_PIN_KEY = 'gr_owner_pin_6';
     const TAB_ORDER = ['beranda', 'so', 'belanja', 'hpp', 'katalog', 'branding'];
 
     let supabaseClient = null;
     let deferredInstallPrompt = null;
 
+    // State Keypad PIN 6 Angka
+    let isPinModalOpen = false;
+    let pinBuffer = '';
+    let pinLocked = false;
+
     const state = {
       role: 'viewer',
       user: null,
       profile: null,
+      hasActiveOwnerSession: false,
       activeTab: 'katalog',
       prevTab: 'katalog',
       catalogCategory: 'Semua',
@@ -925,6 +1009,11 @@
     // =========================================================================
     // UTILITY FUNCTIONS
     // =========================================================================
+    function getOwnerPin() {
+      const saved = (localStorage.getItem(LS_OWNER_PIN_KEY) || '').trim();
+      return /^\d{6}$/.test(saved) ? saved : DEFAULT_OWNER_PIN;
+    }
+
     function getSupabaseConfig() {
       const savedUrl = (localStorage.getItem(LS_URL_KEY) || '').trim();
       const savedKey = (localStorage.getItem(LS_ANON_KEY) || '').trim();
@@ -1017,6 +1106,7 @@
     }
 
     function openModal(title, subtitle, bodyHtml) {
+      isPinModalOpen = false;
       document.getElementById('modal-title').textContent = title;
       document.getElementById('modal-subtitle').textContent = subtitle || '';
       document.getElementById('modal-body').innerHTML = bodyHtml;
@@ -1025,6 +1115,9 @@
     }
 
     function closeModal() {
+      isPinModalOpen = false;
+      pinBuffer = '';
+      pinLocked = false;
       document.getElementById('modal-backdrop').classList.add('hidden');
     }
 
@@ -1051,15 +1144,25 @@
     }
 
     // =========================================================================
-    // AUTHENTICATION & ROLE GATE
+    // HYBRID AUTH: KEYPAD PIN 6 ANGKA + SUPABASE SESSION
     // =========================================================================
     async function checkExistingSession() {
-      if (!supabaseClient) return;
-      const { data: { session } } = await supabaseClient.auth.getSession();
-      if (!session?.user) {
-        document.getElementById('btn-hero-resume').classList.add('hidden');
+      const quickBtn = document.getElementById('btn-hero-pin-quick');
+      if (!supabaseClient) {
+        state.hasActiveOwnerSession = false;
+        quickBtn.classList.add('hidden');
         return;
       }
+
+      const { data: { session } } = await supabaseClient.auth.getSession();
+      if (!session?.user) {
+        state.hasActiveOwnerSession = false;
+        state.user = null;
+        state.profile = null;
+        quickBtn.classList.add('hidden');
+        return;
+      }
+
       const { data: roleRow } = await supabaseClient
         .from('user_roles')
         .select('*')
@@ -1070,16 +1173,13 @@
       if (roleRow && ['owner', 'developer'].includes(roleRow.role)) {
         state.user = session.user;
         state.profile = roleRow;
-        state.role = roleRow.role;
-        const btn = document.getElementById('btn-hero-resume');
-        document.getElementById('hero-resume-label').textContent = `Lanjut sebagai ${roleRow.full_name || roleRow.email} (${roleRow.role.toUpperCase()})`;
-        btn.classList.remove('hidden');
+        state.hasActiveOwnerSession = true;
+        document.getElementById('hero-pin-quick-label').textContent = `Buka Cepat ${roleRow.full_name || 'Owner'} (PIN 6 Angka)`;
+        quickBtn.classList.remove('hidden');
+      } else {
+        state.hasActiveOwnerSession = false;
+        quickBtn.classList.add('hidden');
       }
-    }
-
-    async function resumeActiveSession() {
-      if (!isInternal()) return openRoleGateModal();
-      await enterApp('beranda');
     }
 
     function openRoleGateModal() {
@@ -1087,33 +1187,22 @@
         openSupabaseSetupModal();
         return;
       }
-      const internalActive = isInternal() && state.user;
       openModal(
         'Gerbang Keamanan',
         'Pilih mode akses ke sistem Galery Rasa',
         `
         <div class="space-y-3">
-          ${internalActive ? `
-            <button type="button" onclick="closeModal(); enterApp('beranda')" class="w-full p-4 rounded-2xl border border-emerald-500/40 bg-emerald-500/10 text-left flex items-center justify-between gap-3">
-              <div>
-                <div class="font-extrabold text-sm text-emerald-800 dark:text-emerald-300">Lanjut Sesi ${esc(state.role.toUpperCase())}</div>
-                <div class="text-xs text-[var(--text-muted)]">${esc(state.profile?.email || state.user.email)}</div>
-              </div>
-              <i data-lucide="arrow-right" class="w-5 h-5 text-emerald-600"></i>
-            </button>
-          ` : ''}
-
-          <button type="button" onclick="openOwnerLoginModal()" class="gr-btn-primary w-full p-4 text-left flex items-center justify-between gap-3">
+          <button type="button" onclick="openPinKeypadModal()" class="gr-btn-primary w-full p-4 text-left flex items-center justify-between gap-3">
             <div class="flex items-center gap-3">
               <div class="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
-                <i data-lucide="shield-check" class="w-5 h-5"></i>
+                <i data-lucide="key-round" class="w-5 h-5"></i>
               </div>
               <div>
                 <div class="font-extrabold text-sm">Owner / Developer</div>
-                <div class="text-xs opacity-80">Login Supabase Auth • Akses penuh Saldo, S.O, Belanja, HPP &amp; Branding</div>
+                <div class="text-xs opacity-80">Masuk dengan Keypad PIN 6 Angka • Akses penuh operasional</div>
               </div>
             </div>
-            <i data-lucide="chevron-right" class="w-5 h-5 shrink-0"></i>
+            <span class="px-2.5 py-1 rounded-lg bg-gold/25 text-[#F8E7BD] text-[11px] font-extrabold shrink-0">PIN</span>
           </button>
 
           <button type="button" onclick="enterAsViewer()" class="w-full p-4 rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-soft)] text-left flex items-center justify-between gap-3 hover:border-gold">
@@ -1123,7 +1212,7 @@
               </div>
               <div>
                 <div class="font-extrabold text-sm">Viewers (Katalog Publik)</div>
-                <div class="text-xs text-[var(--text-muted)]">Tanpa login • Lihat etalase menu, pesan WhatsApp, &amp; kirim permintaan akses</div>
+                <div class="text-xs text-[var(--text-muted)]">Tanpa PIN • Lihat etalase menu, pesan WhatsApp, &amp; minta akses</div>
               </div>
             </div>
             <i data-lucide="chevron-right" class="w-5 h-5 shrink-0"></i>
@@ -1133,25 +1222,170 @@
       );
     }
 
-    function openOwnerLoginModal() {
+    function openPinKeypadModal() {
+      if (!supabaseClient) return openSupabaseSetupModal();
+      pinBuffer = '';
+      pinLocked = false;
+
+      const statusBadge = state.hasActiveOwnerSession
+        ? `<div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Perangkat Terverifikasi (${esc(state.profile?.email || '')})</div>`
+        : `<div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 text-[11px] font-bold"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Perangkat Baru • Verifikasi Cloud 1x setelah PIN</div>`;
+
+      openModal(
+        'Masukkan PIN 6 Angka',
+        'Khusus Owner & Developer Galery Rasa',
+        `
+        <div class="space-y-5">
+          <div class="text-center space-y-3">
+            ${statusBadge}
+
+            <div id="pin-dots-wrap" class="flex items-center justify-center gap-3.5 py-2">
+              <span class="pin-dot" data-dot="0"></span>
+              <span class="pin-dot" data-dot="1"></span>
+              <span class="pin-dot" data-dot="2"></span>
+              <span class="pin-dot" data-dot="3"></span>
+              <span class="pin-dot" data-dot="4"></span>
+              <span class="pin-dot" data-dot="5"></span>
+            </div>
+
+            <div id="pin-status-msg" class="text-xs font-semibold text-[var(--text-muted)] min-h-[18px]">
+              Ketuk angka di bawah atau ketik lewat keyboard
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2.5 max-w-[300px] mx-auto">
+            ${[1,2,3,4,5,6,7,8,9].map((n) => `
+              <button type="button" onclick="pressPinKey('${n}')" class="pin-key">${n}</button>
+            `).join('')}
+            <button type="button" onclick="clearPinBuffer()" class="pin-key !text-xs !font-bold text-[var(--text-muted)]">Ulang</button>
+            <button type="button" onclick="pressPinKey('0')" class="pin-key">0</button>
+            <button type="button" onclick="backspacePinKey()" class="pin-key" aria-label="Hapus 1 angka">
+              <i data-lucide="delete" class="w-5 h-5"></i>
+            </button>
+          </div>
+
+          <div class="flex items-center justify-between pt-2 border-t border-[var(--border-soft)] text-xs">
+            <button type="button" onclick="openRoleGateModal()" class="font-bold text-[var(--text-muted)] hover:underline">← Kembali</button>
+            <button type="button" onclick="openOwnerLoginModal(false)" class="font-bold text-goldDark dark:text-gold hover:underline">Login Ulang Akun Cloud</button>
+          </div>
+        </div>
+        `
+      );
+      isPinModalOpen = true;
+    }
+
+    function updatePinDotsUI(isError = false) {
+      const dots = document.querySelectorAll('#pin-dots-wrap .pin-dot');
+      dots.forEach((d, idx) => {
+        d.classList.toggle('filled', idx < pinBuffer.length);
+        d.classList.toggle('error', isError);
+      });
+    }
+
+    function clearPinBuffer() {
+      if (pinLocked) return;
+      pinBuffer = '';
+      updatePinDotsUI(false);
+      const msg = document.getElementById('pin-status-msg');
+      if (msg) {
+        msg.textContent = 'Ketuk angka di bawah atau ketik lewat keyboard';
+        msg.className = 'text-xs font-semibold text-[var(--text-muted)] min-h-[18px]';
+      }
+    }
+
+    function backspacePinKey() {
+      if (pinLocked || !pinBuffer.length) return;
+      pinBuffer = pinBuffer.slice(0, -1);
+      updatePinDotsUI(false);
+    }
+
+    async function pressPinKey(digit) {
+      if (pinLocked || pinBuffer.length >= 6) return;
+      pinBuffer += digit;
+      updatePinDotsUI(false);
+
+      if (pinBuffer.length === 6) {
+        pinLocked = true;
+        const expectedPin = getOwnerPin();
+        const msg = document.getElementById('pin-status-msg');
+
+        if (pinBuffer !== expectedPin) {
+          updatePinDotsUI(true);
+          const wrap = document.getElementById('pin-dots-wrap');
+          wrap?.classList.remove('pin-shake');
+          void wrap?.offsetWidth;
+          wrap?.classList.add('pin-shake');
+          if (msg) {
+            msg.textContent = 'PIN salah. Silakan coba lagi.';
+            msg.className = 'text-xs font-bold text-rose-600 dark:text-rose-400 min-h-[18px]';
+          }
+          setTimeout(() => {
+            pinBuffer = '';
+            pinLocked = false;
+            updatePinDotsUI(false);
+          }, 550);
+          return;
+        }
+
+        if (msg) {
+          msg.textContent = 'PIN terverifikasi! Memeriksa sesi cloud...';
+          msg.className = 'text-xs font-bold text-emerald-700 dark:text-emerald-400 min-h-[18px]';
+        }
+
+        await checkExistingSession();
+
+        if (state.hasActiveOwnerSession && state.profile) {
+          state.role = state.profile.role;
+          closeModal();
+          await enterApp('beranda');
+        } else {
+          setTimeout(() => {
+            openOwnerLoginModal(true);
+          }, 260);
+        }
+      }
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (!isPinModalOpen) return;
+      if (/^[0-9]$/.test(e.key)) {
+        e.preventDefault();
+        pressPinKey(e.key);
+      } else if (e.key === 'Backspace') {
+        e.preventDefault();
+        backspacePinKey();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        closeModal();
+      }
+    });
+
+    function openOwnerLoginModal(afterPinVerified = false) {
       if (!supabaseClient) return openSupabaseSetupModal();
       openModal(
-        'Login Owner / Developer',
-        'Autentikasi aman terverifikasi RLS Supabase',
+        afterPinVerified ? 'Aktivasi Cloud Perangkat (1x Saja)' : 'Login Akun Cloud Supabase',
+        afterPinVerified
+          ? 'PIN 6 angka cocok! Login Supabase 1x agar data cloud & RLS terbuka.'
+          : 'Autentikasi akun Supabase Owner / Developer',
         `
         <form onsubmit="handleOwnerLogin(event)" class="space-y-4">
+          ${afterPinVerified ? `
+            <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-xs leading-relaxed">
+              <b>PIN Benar!</b> Cukup masukkan email &amp; password akun Supabase <b>1 kali saja</b> di perangkat ini. Setelah aktif, kunjungan berikutnya cukup pakai <b>PIN 6 angka</b>.
+            </div>
+          ` : ''}
           <div>
             <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Email Akun Supabase</label>
             <input id="login-email" type="email" required value="myjobaslam@gmail.com" class="gr-input" placeholder="nama@email.com" />
           </div>
           <div>
-            <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Password</label>
-            <input id="login-password" type="password" required class="gr-input" placeholder="Masukkan password akun..." />
+            <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Password Akun Supabase</label>
+            <input id="login-password" type="password" required class="gr-input" placeholder="Password yang dibuat di Supabase Auth" />
           </div>
           <div id="login-error" class="hidden p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-700 dark:text-rose-300 text-xs font-semibold"></div>
           <div class="flex items-center justify-between gap-2 pt-1">
-            <button type="button" onclick="openRoleGateModal()" class="px-4 py-2.5 rounded-xl bg-[var(--bg-soft)] text-xs font-bold">Kembali</button>
-            <button id="btn-submit-login" type="submit" class="gr-btn-primary px-6 py-2.5 text-xs flex-1">Masuk Dashboard Owner</button>
+            <button type="button" onclick="openPinKeypadModal()" class="px-4 py-2.5 rounded-xl bg-[var(--bg-soft)] text-xs font-bold">← Keypad PIN</button>
+            <button id="btn-submit-login" type="submit" class="gr-btn-primary px-6 py-2.5 text-xs flex-1">Aktifkan &amp; Masuk Beranda</button>
           </div>
         </form>
         `
@@ -1171,7 +1405,7 @@
 
       try {
         const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
-        if (error) throw new Error(error.message === 'Invalid login credentials' ? 'Email atau password salah.' : error.message);
+        if (error) throw new Error(error.message === 'Invalid login credentials' ? 'Email atau password akun Supabase salah.' : error.message);
 
         const { data: roleRow, error: roleErr } = await supabaseClient
           .from('user_roles')
@@ -1189,16 +1423,17 @@
         state.user = data.user;
         state.profile = roleRow;
         state.role = roleRow.role;
+        state.hasActiveOwnerSession = true;
 
         closeModal();
-        showToast(`Selamat datang, ${roleRow.full_name || roleRow.email}!`, 'success');
+        showToast('Perangkat aktif! Berikutnya cukup masuk pakai PIN 6 angka.', 'success');
         await enterApp('beranda');
       } catch (err) {
         errBox.textContent = err.message || 'Gagal masuk ke Supabase.';
         errBox.classList.remove('hidden');
       } finally {
         btn.disabled = false;
-        btn.textContent = 'Masuk Dashboard Owner';
+        btn.textContent = 'Aktifkan & Masuk Beranda';
       }
     }
 
@@ -1215,6 +1450,7 @@
       state.user = null;
       state.profile = null;
       state.role = 'viewer';
+      state.hasActiveOwnerSession = false;
       state.wallets = [];
       state.transactions = [];
       state.inventory = [];
@@ -1226,9 +1462,9 @@
       state.accessRequests = [];
       state.userRoles = [];
       closeModal();
-      document.getElementById('btn-hero-resume').classList.add('hidden');
+      document.getElementById('btn-hero-pin-quick').classList.add('hidden');
       returnToHero();
-      showToast('Berhasil keluar dari sesi Owner.', 'info');
+      showToast('Berhasil keluar dari sesi cloud perangkat ini.', 'info');
     }
 
     function returnToHero() {
@@ -1276,8 +1512,8 @@
     function navigateTo(tab, animate = true) {
       const lockedTabs = ['beranda', 'so', 'belanja', 'hpp', 'branding'];
       if (!isInternal() && lockedTabs.includes(tab)) {
-        showToast('Fitur terkunci RLS. Login sebagai Owner/Developer untuk membuka.', 'error');
-        openOwnerLoginModal();
+        showToast('Fitur terkunci RLS. Masukkan PIN Owner untuk membuka.', 'error');
+        openPinKeypadModal();
         return;
       }
 
@@ -2555,7 +2791,7 @@
     }
 
     // =========================================================================
-    // VIEWER ACCESS REQUEST & SETTINGS MODAL
+    // VIEWER ACCESS REQUEST & SETTINGS MODAL (TERMASUK UBAH PIN 6 ANGKA)
     // =========================================================================
     function openAccessRequestModal() {
       if (!supabaseClient) return openSupabaseSetupModal();
@@ -2603,7 +2839,7 @@
         `
         <form onsubmit="saveSupabaseConfig(event)" class="space-y-4">
           <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs leading-relaxed">
-            Ambil <b>Anon / Publishable Key</b> dari Supabase Dashboard → klik tombol hijau <b>Connect</b> di bagian atas atau <b>Project Settings → API Keys</b>.
+            Ambil <b>Anon / Publishable Key</b> dari Supabase Dashboard → tombol hijau <b>Connect</b> atau <b>Project Settings → API Keys</b>.
             <br/><span class="text-[11px] opacity-80">Tips: Tempel juga key yang sama pada variabel <code>DEFAULT_SUPABASE_ANON_KEY</code> di <code>index.html</code> GitHub agar pembeli publik langsung melihat Katalog Menu.</span>
           </div>
           <div>
@@ -2697,6 +2933,15 @@
               <button type="submit" class="gr-btn-gold w-full py-2.5 text-xs">Simpan Profil Bisnis</button>
             </form>
 
+            <form onsubmit="saveCustomPin(event)" class="space-y-3 pb-4 border-b border-[var(--border-soft)]">
+              <div class="font-extrabold text-xs uppercase tracking-wider text-goldDark dark:text-gold">PIN Cepat Perangkat Ini (6 Angka)</div>
+              <div class="flex items-center gap-2">
+                <input id="set-new-pin" type="password" inputmode="numeric" pattern="\\d{6}" maxlength="6" required class="gr-input tracking-[0.35em] font-bold text-center" placeholder="6 digit baru" />
+                <button type="submit" class="gr-btn-primary px-4 py-2.5 text-xs shrink-0">Ubah PIN</button>
+              </div>
+              <p class="text-[11px] text-[var(--text-muted)]">PIN default awal adalah <b>010125</b>. PIN baru disimpan di perangkat ini.</p>
+            </form>
+
             <div class="space-y-2.5 pb-4 border-b border-[var(--border-soft)]">
               <div class="font-extrabold text-xs uppercase tracking-wider text-goldDark dark:text-gold">Permintaan Akses (${state.accessRequests.length})</div>
               <div class="space-y-2 max-h-40 overflow-y-auto">${reqHtml}</div>
@@ -2722,13 +2967,22 @@
               <button type="button" onclick="toggleTheme()" class="flex-1 py-2.5 px-3 rounded-xl bg-[var(--bg-soft)] border border-[var(--border-soft)] font-bold text-xs">Mode Gelap / Terang</button>
               ${internal
                 ? `<button type="button" onclick="handleLogout()" class="flex-1 py-2.5 px-3 rounded-xl bg-rose-500/15 text-rose-700 dark:text-rose-300 font-bold text-xs">Keluar (Logout)</button>`
-                : `<button type="button" onclick="openOwnerLoginModal()" class="flex-1 py-2.5 px-3 rounded-xl gr-btn-primary text-xs">Login Owner</button>`
+                : `<button type="button" onclick="openPinKeypadModal()" class="flex-1 py-2.5 px-3 rounded-xl gr-btn-primary text-xs">Masuk PIN Owner</button>`
               }
             </div>
           </div>
         </div>
         `
       );
+    }
+
+    function saveCustomPin(e) {
+      e.preventDefault();
+      const val = document.getElementById('set-new-pin').value.trim();
+      if (!/^\d{6}$/.test(val)) return showToast('PIN harus tepat 6 digit angka.', 'error');
+      localStorage.setItem(LS_OWNER_PIN_KEY, val);
+      document.getElementById('set-new-pin').value = '';
+      showToast('PIN 6 angka berhasil diperbarui!', 'success');
     }
 
     async function saveBusinessSettings(e) {
