@@ -69,8 +69,9 @@
       box-sizing: border-box;
     }
 
+    /* Mencegah browser/WebView APK me-reload halaman penuh saat user menggeser layar ke bawah */
     html, body {
-      overscroll-behavior-y: contain;
+      overscroll-behavior-y: none;
     }
 
     body {
@@ -447,12 +448,30 @@
   <!-- 3. MAIN APPLICATION SHELL (ADAPTIF MOBILE & DESKTOP)                   -->
   <!-- ====================================================================== -->
   <div id="app-shell" class="hidden min-h-[100dvh] flex flex-col lg:flex-row">
+    <!-- Pull-to-Refresh In-App Indicator -->
+    <div id="ptr-indicator" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-40 px-4 py-1.5 rounded-full bg-[var(--bg-card)] border border-[var(--border-soft)] shadow-lg text-xs font-bold flex items-center gap-2 pointer-events-none">
+      <i data-lucide="arrow-down" class="w-3.5 h-3.5 text-goldDark dark:text-gold"></i>
+      <span id="ptr-text">Geser ke bawah untuk sinkron...</span>
+    </div>
+
     <!-- Desktop Left Sidebar -->
     <aside class="hidden lg:flex lg:flex-col w-[276px] shrink-0 sticky top-0 h-[100dvh] bg-[var(--bg-card)] border-r border-[var(--border-soft)] p-5 justify-between">
       <div class="space-y-6">
         <!-- Brand Header -->
         <div class="flex items-center gap-3 px-1">
-          <img src="./Logo.jpeg" onerror="this.src='./icon-192.png'" alt="Galery Rasa" class="w-11 h-11 rounded-full border-2 border-gold object-cover bg-[#F5EFD7]" />
+          <div class="w-11 h-11 rounded-full border-2 border-gold overflow-hidden bg-[#F5EFD7] shrink-0 flex items-center justify-center">
+            <img
+              src="./Logo.jpeg"
+              onerror="if(!this.dataset.triedIcon){this.dataset.triedIcon='1';this.src='./icon-192.png';}else{this.style.display='none';this.nextElementSibling.classList.remove('hidden');}"
+              alt="Galery Rasa"
+              class="w-full h-full object-cover"
+            />
+            <svg viewBox="0 0 160 160" class="hidden w-full h-full" aria-label="Logo Galery Rasa">
+              <circle cx="80" cy="80" r="74" fill="#F7F2E7" stroke="#231811" stroke-width="6"/>
+              <text x="80" y="72" text-anchor="middle" font-family="Playfair Display, Georgia, serif" font-size="32" font-weight="800" font-style="italic" fill="#231811">Galery</text>
+              <text x="80" y="106" text-anchor="middle" font-family="Playfair Display, Georgia, serif" font-size="32" font-weight="800" font-style="italic" fill="#9A742B">Rasa</text>
+            </svg>
+          </div>
           <div>
             <div class="font-extrabold text-base leading-tight">Galery Rasa</div>
             <div class="text-xs text-[var(--text-muted)]">Dashboard Bisnis F&amp;B</div>
@@ -509,7 +528,19 @@
         <div class="flex items-center justify-between gap-3">
           <!-- Left: Mobile brand / Desktop Page Title -->
           <div class="flex items-center gap-3 min-w-0">
-            <img src="./Logo.jpeg" onerror="this.src='./icon-192.png'" alt="Logo" class="w-9 h-9 rounded-full border border-gold lg:hidden shrink-0 object-cover bg-[#F5EFD7]" />
+            <div class="w-9 h-9 rounded-full border border-gold lg:hidden shrink-0 overflow-hidden bg-[#F5EFD7] flex items-center justify-center">
+              <img
+                src="./Logo.jpeg"
+                onerror="if(!this.dataset.triedIcon){this.dataset.triedIcon='1';this.src='./icon-192.png';}else{this.style.display='none';this.nextElementSibling.classList.remove('hidden');}"
+                alt="Logo"
+                class="w-full h-full object-cover"
+              />
+              <svg viewBox="0 0 160 160" class="hidden w-full h-full" aria-label="Logo Galery Rasa">
+                <circle cx="80" cy="80" r="74" fill="#F7F2E7" stroke="#231811" stroke-width="6"/>
+                <text x="80" y="72" text-anchor="middle" font-family="Playfair Display, Georgia, serif" font-size="32" font-weight="800" font-style="italic" fill="#231811">Galery</text>
+                <text x="80" y="106" text-anchor="middle" font-family="Playfair Display, Georgia, serif" font-size="32" font-weight="800" font-style="italic" fill="#9A742B">Rasa</text>
+              </svg>
+            </div>
             <div class="min-w-0">
               <h2 id="header-page-title" class="text-base lg:text-xl font-extrabold truncate">Beranda &amp; Saldo</h2>
               <p id="header-page-subtitle" class="text-xs text-[var(--text-muted)] truncate">Ringkasan operasional &amp; kas Galery Rasa</p>
@@ -891,8 +922,8 @@
     const LS_ANON_KEY = 'gr_supabase_anon_key';
     const LS_THEME_KEY = 'gr_theme_mode';
     const LS_PIN_KEY = 'gr_owner_pin_6';
-    const SS_IN_APP_KEY = 'gr_in_app_session';
-    const SS_ACTIVE_TAB_KEY = 'gr_active_tab';
+    const LS_IN_APP_KEY = 'gr_in_app_session';
+    const LS_ACTIVE_TAB_KEY = 'gr_active_tab';
     const DEFAULT_OWNER_PIN = '010125';
 
     let supabaseClient = null;
@@ -900,6 +931,7 @@
     let pinBuffer = '';
     let isPinModalOpen = false;
     let isSyncing = false;
+    let pendingConfirmAction = null;
 
     // Realtime state
     let realtimeChannel = null;
@@ -1026,6 +1058,33 @@
       return digits;
     }
 
+    function copyTextSafe(text, successMsg) {
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text)
+          .then(() => showToast(successMsg, 'success'))
+          .catch(() => fallbackCopyText(text, successMsg));
+      } else {
+        fallbackCopyText(text, successMsg);
+      }
+    }
+
+    function fallbackCopyText(text, successMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg, 'success');
+      } catch (e) {
+        showToast('Gagal menyalin otomatis. Salin teks secara manual.', 'error');
+      }
+      ta.remove();
+    }
+
     function showToast(msg, type = 'info') {
       const box = document.getElementById('toast-container');
       const el = document.createElement('div');
@@ -1055,7 +1114,33 @@
 
     function closeModal() {
       isPinModalOpen = false;
+      pendingConfirmAction = null;
       document.getElementById('modal-backdrop').classList.add('hidden');
+    }
+
+    function openConfirmModal(title, message, onConfirm) {
+      pendingConfirmAction = onConfirm;
+      openModal(
+        title,
+        'Konfirmasi tindakan',
+        `
+        <div class="space-y-4">
+          <p class="text-xs sm:text-sm text-[var(--text-muted)] leading-relaxed">${esc(message)}</p>
+          <div class="flex items-center gap-2.5 pt-1">
+            <button type="button" onclick="closeModal()" class="flex-1 py-2.5 px-4 rounded-xl bg-[var(--bg-soft)] border border-[var(--border-soft)] font-bold text-xs">Batal</button>
+            <button type="button" onclick="executePendingConfirm()" class="flex-1 py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs">Ya, Lanjutkan</button>
+          </div>
+        </div>
+        `
+      );
+    }
+
+    async function executePendingConfirm() {
+      const fn = pendingConfirmAction;
+      closeModal();
+      if (typeof fn === 'function') {
+        await fn();
+      }
     }
 
     function toggleTheme() {
@@ -1092,7 +1177,6 @@
     async function setupRealtime() {
       if (!supabaseClient) return;
 
-      // Clean up any existing channel before subscribing with current role scope
       if (realtimeChannel) {
         try {
           await supabaseClient.removeChannel(realtimeChannel);
@@ -1145,7 +1229,6 @@
     }
 
     function handleRealtimeEvent(table, payload) {
-      // Debounce rapid burst changes (e.g., purchase + items + stock trigger + wallet trigger)
       clearTimeout(realtimeDebounceTimer);
       realtimeDebounceTimer = setTimeout(async () => {
         const isFromOtherDevice = Date.now() - lastLocalWriteAt > 2500;
@@ -1420,7 +1503,6 @@
         const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
         if (error) throw new Error(error.message === 'Invalid login credentials' ? 'Email atau password salah.' : error.message);
 
-        // Verify role in user_roles table
         const { data: roleRow, error: roleErr } = await supabaseClient
           .from('user_roles')
           .select('*')
@@ -1464,6 +1546,8 @@
         }
         await supabaseClient.auth.signOut();
       }
+      localStorage.removeItem(LS_IN_APP_KEY);
+      localStorage.removeItem(LS_ACTIVE_TAB_KEY);
       state.user = null;
       state.profile = null;
       state.role = 'viewer';
@@ -1483,16 +1567,16 @@
     }
 
     function returnToHero() {
-      sessionStorage.removeItem(SS_IN_APP_KEY);
-      sessionStorage.removeItem(SS_ACTIVE_TAB_KEY);
+      localStorage.removeItem(LS_IN_APP_KEY);
+      localStorage.removeItem(LS_ACTIVE_TAB_KEY);
       document.getElementById('app-shell').classList.add('hidden');
       document.getElementById('hero-front-screen').classList.remove('hidden');
     }
 
     async function enterApp(initialTab, skipSkeleton = false) {
       const targetTab = isInternal() ? (initialTab || 'beranda') : 'katalog';
-      sessionStorage.setItem(SS_IN_APP_KEY, '1');
-      sessionStorage.setItem(SS_ACTIVE_TAB_KEY, targetTab);
+      localStorage.setItem(LS_IN_APP_KEY, '1');
+      localStorage.setItem(LS_ACTIVE_TAB_KEY, targetTab);
 
       document.getElementById('hero-front-screen').classList.add('hidden');
       if (!skipSkeleton) {
@@ -1501,6 +1585,7 @@
 
       updateRoleUI();
       await syncAllData(false);
+      await setupRealtime();
 
       document.getElementById('skeleton-overlay').classList.add('hidden');
       document.getElementById('app-shell').classList.remove('hidden');
@@ -1536,8 +1621,9 @@
       }
 
       state.activeTab = tab;
-      sessionStorage.setItem(SS_IN_APP_KEY, '1');
-      sessionStorage.setItem(SS_ACTIVE_TAB_KEY, tab);
+      localStorage.setItem(LS_IN_APP_KEY, '1');
+      localStorage.setItem(LS_ACTIVE_TAB_KEY, tab);
+
       document.querySelectorAll('.view-panel').forEach((p) => p.classList.add('hidden'));
       const activeEl = document.getElementById('view-' + tab);
       if (activeEl) activeEl.classList.remove('hidden');
@@ -1682,13 +1768,11 @@
       document.getElementById('kpi-catalog-count').textContent = `${publishedCatalog} menu katalog publik`;
       document.getElementById('mobile-pending-req-label').textContent = `${pendingReqs} menunggu persetujuan`;
 
-      // Sidebar balance card
       document.getElementById('sidebar-total-balance').textContent = fmtRp(totalSaldo);
       document.getElementById('sidebar-wallet-summary').textContent = state.wallets.length
         ? state.wallets.slice(0, 2).map((w) => `${w.name}: ${fmtRp(w.balance)}`).join(' • ')
         : 'Belum ada dompet';
 
-      // Wallets list
       const wList = document.getElementById('wallets-list');
       if (!state.wallets.length) {
         wList.innerHTML = `<div class="p-6 text-center rounded-2xl bg-[var(--bg-soft)] text-xs text-[var(--text-muted)]">Belum ada dompet. Klik <b>+ Dompet</b> untuk menambahkan kas Tunai, Bank, atau E-Wallet.</div>`;
@@ -1707,7 +1791,6 @@
         `).join('');
       }
 
-      // Transactions list
       const txList = document.getElementById('transactions-list');
       if (!state.transactions.length) {
         txList.innerHTML = `<div class="p-6 text-center rounded-2xl bg-[var(--bg-soft)] text-xs text-[var(--text-muted)]">Belum ada riwayat mutasi kas.</div>`;
@@ -1842,13 +1925,18 @@
       await syncAllData(false);
     }
 
-    async function deleteTransaction(id) {
-      if (!confirm('Hapus mutasi ini? Saldo dompet akan otomatis dikembalikan.')) return;
-      markLocalWrite();
-      const { error } = await supabaseClient.from('wallet_transactions').delete().eq('id', id);
-      if (error) return showToast('Gagal menghapus mutasi: ' + error.message, 'error');
-      showToast('Mutasi dihapus & saldo disesuaikan.', 'success');
-      await syncAllData(false);
+    function deleteTransaction(id) {
+      openConfirmModal(
+        'Hapus Mutasi Kas',
+        'Hapus mutasi ini? Saldo dompet akan otomatis dikembalikan ke nominal sebelumnya.',
+        async () => {
+          markLocalWrite();
+          const { error } = await supabaseClient.from('wallet_transactions').delete().eq('id', id);
+          if (error) return showToast('Gagal menghapus mutasi: ' + error.message, 'error');
+          showToast('Mutasi dihapus & saldo disesuaikan.', 'success');
+          await syncAllData(false);
+        }
+      );
     }
 
     // =========================================================================
@@ -1980,14 +2068,18 @@
       await syncAllData(false);
     }
 
-    async function deleteInventoryItem(id) {
-      if (!confirm('Hapus bahan baku ini beserta riwayat S.O-nya?')) return;
-      markLocalWrite();
-      const { error } = await supabaseClient.from('inventory_items').delete().eq('id', id);
-      if (error) return showToast('Gagal menghapus: ' + error.message, 'error');
-      closeModal();
-      showToast('Bahan dihapus.', 'info');
-      await syncAllData(false);
+    function deleteInventoryItem(id) {
+      openConfirmModal(
+        'Hapus Bahan Baku',
+        'Hapus bahan baku ini beserta riwayat Stock Opname-nya?',
+        async () => {
+          markLocalWrite();
+          const { error } = await supabaseClient.from('inventory_items').delete().eq('id', id);
+          if (error) return showToast('Gagal menghapus: ' + error.message, 'error');
+          showToast('Bahan dihapus.', 'info');
+          await syncAllData(false);
+        }
+      );
     }
 
     function openStockOpnameModal(preselectId = '') {
@@ -2213,7 +2305,6 @@
         const supplier = document.getElementById('pur-supplier').value.trim();
         const notes = document.getElementById('pur-notes').value.trim();
 
-        // Optional receipt upload to private bucket 'receipts'
         let receiptPath = '';
         const fileInput = document.getElementById('pur-receipt-file');
         if (fileInput.files && fileInput.files[0]) {
@@ -2225,7 +2316,6 @@
           receiptPath = path;
         }
 
-        // 1. Insert purchase header
         const { data: purchase, error: purErr } = await supabaseClient
           .from('purchases')
           .insert({
@@ -2240,12 +2330,10 @@
           .single();
         if (purErr) throw purErr;
 
-        // 2. Insert purchase_items (SQL trigger automatically updates inventory_items!)
         const itemsPayload = items.map((it) => ({ ...it, purchase_id: purchase.id }));
         const { error: itemsErr } = await supabaseClient.from('purchase_items').insert(itemsPayload);
         if (itemsErr) throw itemsErr;
 
-        // 3. Optional wallet expense deduction
         if (walletId && totalAmount > 0 && document.getElementById('pur-deduct-wallet').checked) {
           const { error: txErr } = await supabaseClient.from('wallet_transactions').insert({
             wallet_id: walletId,
@@ -2495,13 +2583,18 @@
       await syncAllData(false);
     }
 
-    async function deleteHpp(id) {
-      if (!confirm('Hapus perhitungan HPP ini?')) return;
-      markLocalWrite();
-      const { error } = await supabaseClient.from('hpp_recipes').delete().eq('id', id);
-      if (error) return showToast('Gagal menghapus HPP: ' + error.message, 'error');
-      showToast('Resep HPP dihapus.', 'info');
-      await syncAllData(false);
+    function deleteHpp(id) {
+      openConfirmModal(
+        'Hapus Perhitungan HPP',
+        'Hapus resep & perhitungan HPP ini dari database?',
+        async () => {
+          markLocalWrite();
+          const { error } = await supabaseClient.from('hpp_recipes').delete().eq('id', id);
+          if (error) return showToast('Gagal menghapus HPP: ' + error.message, 'error');
+          showToast('Resep HPP dihapus.', 'info');
+          await syncAllData(false);
+        }
+      );
     }
 
     // =========================================================================
@@ -2526,7 +2619,6 @@
         `;
       }
 
-      // Categories
       const cats = ['Semua', ...new Set(state.catalogItems.map((c) => c.category || 'Snack'))];
       if (!cats.includes(state.catalogCategory)) state.catalogCategory = 'Semua';
 
@@ -2697,20 +2789,24 @@
       }
     }
 
-    async function deleteCatalogItem(id) {
-      if (!confirm('Hapus menu ini dari katalog?')) return;
-      markLocalWrite();
-      const { error } = await supabaseClient.from('catalog_items').delete().eq('id', id);
-      if (error) return showToast('Gagal menghapus menu: ' + error.message, 'error');
-      closeModal();
-      showToast('Menu dihapus.', 'info');
-      await syncAllData(false);
+    function deleteCatalogItem(id) {
+      openConfirmModal(
+        'Hapus Menu Katalog',
+        'Hapus menu ini dari katalog Galery Rasa?',
+        async () => {
+          markLocalWrite();
+          const { error } = await supabaseClient.from('catalog_items').delete().eq('id', id);
+          if (error) return showToast('Gagal menghapus menu: ' + error.message, 'error');
+          showToast('Menu dihapus.', 'info');
+          await syncAllData(false);
+        }
+      );
     }
 
     function copyCatalogLink() {
       const base = window.location.origin + window.location.pathname;
       const url = base + '?mode=katalog';
-      navigator.clipboard?.writeText(url).then(() => showToast('Link Katalog Publik disalin!', 'success'));
+      copyTextSafe(url, 'Link Katalog Publik disalin!');
     }
 
     // =========================================================================
@@ -2818,19 +2914,24 @@
       await syncAllData(false);
     }
 
-    async function deleteCopywriting(id) {
-      if (!confirm('Hapus copywriting ini?')) return;
-      markLocalWrite();
-      const { error } = await supabaseClient.from('copywritings').delete().eq('id', id);
-      if (error) return showToast('Gagal menghapus: ' + error.message, 'error');
-      showToast('Konten dihapus.', 'info');
-      await syncAllData(false);
+    function deleteCopywriting(id) {
+      openConfirmModal(
+        'Hapus Copywriting',
+        'Hapus konten copywriting ini dari bank promosi?',
+        async () => {
+          markLocalWrite();
+          const { error } = await supabaseClient.from('copywritings').delete().eq('id', id);
+          if (error) return showToast('Gagal menghapus: ' + error.message, 'error');
+          showToast('Konten dihapus.', 'info');
+          await syncAllData(false);
+        }
+      );
     }
 
     function copyCopywriting(id) {
       const cw = state.copywritings.find((c) => c.id === id);
       if (!cw) return;
-      navigator.clipboard?.writeText(cw.content).then(() => showToast('Teks copywriting disalin!', 'success'));
+      copyTextSafe(cw.content, 'Teks copywriting disalin!');
     }
 
     // =========================================================================
@@ -2909,7 +3010,6 @@
 
       if (!initSupabase()) return showToast('URL/Key tidak valid.', 'error');
 
-      // Quick connectivity test on public_business_info
       const { error } = await supabaseClient.from('public_business_info').select('business_name').limit(1);
       if (error) {
         showToast('Koneksi gagal: ' + error.message, 'error');
@@ -3056,6 +3156,51 @@
     }
 
     // =========================================================================
+    // PULL-TO-REFRESH IN-APP (MENCEGAH RELOAD BROWSER SAAT GESER DI HP)
+    // =========================================================================
+    function initPullToRefresh() {
+      let startY = 0;
+      let pulling = false;
+      const ptrEl = document.getElementById('ptr-indicator');
+      const ptrText = document.getElementById('ptr-text');
+
+      document.addEventListener('touchstart', (e) => {
+        const appVisible = !document.getElementById('app-shell')?.classList.contains('hidden');
+        const modalOpen = !document.getElementById('modal-backdrop')?.classList.contains('hidden');
+        if (!appVisible || modalOpen || window.scrollY > 0 || e.touches.length !== 1) {
+          pulling = false;
+          return;
+        }
+        startY = e.touches[0].clientY;
+        pulling = true;
+      }, { passive: true });
+
+      document.addEventListener('touchmove', (e) => {
+        if (!pulling || !ptrEl || !ptrText) return;
+        const dy = e.touches[0].clientY - startY;
+        if (dy > 28 && window.scrollY <= 0) {
+          ptrEl.classList.remove('hidden');
+          ptrText.textContent = dy >= 80
+            ? 'Lepas untuk sinkronisasi cloud...'
+            : 'Geser ke bawah untuk sinkron...';
+        } else if (dy <= 10) {
+          ptrEl.classList.add('hidden');
+        }
+      }, { passive: true });
+
+      document.addEventListener('touchend', async (e) => {
+        if (!pulling) return;
+        pulling = false;
+        const endY = e.changedTouches?.[0]?.clientY ?? startY;
+        const dy = endY - startY;
+        if (ptrEl) ptrEl.classList.add('hidden');
+        if (dy >= 80 && window.scrollY <= 0) {
+          await syncAllData(true);
+        }
+      }, { passive: true });
+    }
+
+    // =========================================================================
     // PWA INSTALL & SERVICE WORKER
     // =========================================================================
     window.addEventListener('beforeinstallprompt', (e) => {
@@ -3083,13 +3228,22 @@
     // =========================================================================
     document.addEventListener('DOMContentLoaded', async () => {
       applySavedTheme();
+      initPullToRefresh();
       lucide.createIcons();
+
+      const params = new URLSearchParams(window.location.search);
+      const wasInApp = localStorage.getItem(LS_IN_APP_KEY) === '1';
+      const savedTab = localStorage.getItem(LS_ACTIVE_TAB_KEY) || 'beranda';
+
+      // Langsung sembunyikan layar Hero sejak awal jika sesi sebelumnya sedang di dalam dashboard
+      if (params.get('mode') === 'katalog' || wasInApp) {
+        document.getElementById('hero-front-screen').classList.add('hidden');
+        document.getElementById('skeleton-overlay').classList.remove('hidden');
+      }
+
       const ready = initSupabase();
       if (ready) {
         const hasSession = await checkExistingSession();
-        const params = new URLSearchParams(window.location.search);
-        const wasInApp = sessionStorage.getItem(SS_IN_APP_KEY) === '1';
-        const savedTab = sessionStorage.getItem(SS_ACTIVE_TAB_KEY) || 'beranda';
 
         if (params.get('mode') === 'katalog') {
           await enterAsViewer();
@@ -3098,6 +3252,9 @@
         } else if (wasInApp && !hasSession) {
           await enterApp('katalog', true);
         }
+      } else if (wasInApp) {
+        document.getElementById('skeleton-overlay').classList.add('hidden');
+        document.getElementById('hero-front-screen').classList.remove('hidden');
       }
     });
   </script>
