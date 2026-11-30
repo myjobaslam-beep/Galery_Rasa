@@ -12,8 +12,8 @@
   <meta name="apple-mobile-web-app-title" content="Galery Rasa" />
 
   <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
-  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link id="app-favicon" rel="icon" type="image/jpeg" href="./Logo.jpeg" />
+  <link id="app-touch-icon" rel="apple-touch-icon" href="./Logo.jpeg" />
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -373,21 +373,13 @@
           Asisten Digital UMKM F&amp;B
         </span>
 
-        <div class="w-36 h-36 lg:w-48 lg:h-48 rounded-full p-2 bg-[#F7F2E7] border-4 border-gold shadow-2xl flex items-center justify-center">
-          <svg viewBox="0 0 160 160" class="w-full h-full" aria-label="Logo Galery Rasa Est. 2025">
-            <circle cx="80" cy="80" r="74" fill="#F7F2E7" stroke="#231811" stroke-width="4"/>
-            <circle cx="80" cy="80" r="65" fill="none" stroke="#C59B47" stroke-width="2" stroke-dasharray="4 4"/>
-            <text x="80" y="69" text-anchor="middle" font-family="Playfair Display, Georgia, serif" font-size="30" font-weight="800" font-style="italic" fill="#231811">Galery</text>
-            <text x="80" y="101" text-anchor="middle" font-family="Playfair Display, Georgia, serif" font-size="30" font-weight="800" font-style="italic" fill="#9A742B">Rasa</text>
-            <line x1="48" y1="114" x2="112" y2="114" stroke="#C59B47" stroke-width="2"/>
-            <text x="80" y="131" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="800" letter-spacing="2.2" fill="#6B4C1E">EST. 2025</text>
-          </svg>
-        </div>
-
-        <div class="max-w-xs lg:max-w-sm">
-          <p class="text-sm lg:text-base text-[#E6D7BE] font-medium leading-relaxed">
-            Kelola saldo multi-wallet, stock opname, belanja nota, kalkulator HPP, dan katalog menu dalam satu sistem cloud terintegrasi.
-          </p>
+        <div class="w-40 h-40 lg:w-52 lg:h-52 rounded-full bg-[#F5EED8] border-[3px] border-gold shadow-2xl overflow-hidden flex items-center justify-center">
+          <img
+            src="./Logo.jpeg"
+            alt="Logo Galery Rasa Est. 2025"
+            class="gr-brand-logo w-full h-full object-cover scale-[1.05]"
+            onerror="applyLogoFallback(this)"
+          />
         </div>
       </div>
     </div>
@@ -422,11 +414,6 @@
           <button id="btn-hero-enter" type="button" onclick="openRoleGateModal()" class="gr-btn-primary w-full py-4 px-6 text-base flex items-center justify-center gap-2.5 shadow-lg">
             <span>Klik Beranda</span>
             <i data-lucide="arrow-right" class="w-5 h-5"></i>
-          </button>
-
-          <button id="btn-hero-pin-quick" type="button" onclick="openPinKeypadModal()" class="hidden w-full py-3.5 px-5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 font-bold text-sm flex items-center justify-center gap-2">
-            <i data-lucide="key-round" class="w-4 h-4"></i>
-            <span id="hero-pin-quick-label">Buka Cepat Owner (PIN 6 Angka)</span>
           </button>
 
           <button id="btn-pwa-install-hero" type="button" onclick="triggerPwaInstall()" class="hidden w-full py-3 px-5 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-card)] font-bold text-sm flex items-center justify-center gap-2">
@@ -540,13 +527,13 @@
     <aside class="hidden lg:flex lg:flex-col w-[276px] shrink-0 sticky top-0 h-[100dvh] bg-[var(--bg-card)] border-r border-[var(--border-soft)] p-5 justify-between">
       <div class="space-y-6">
         <button type="button" onclick="navigateTo(isInternal() ? 'beranda' : 'katalog')" class="flex items-center gap-3 px-1 text-left w-full hover:opacity-90">
-          <div class="w-11 h-11 rounded-full p-0.5 bg-[#F7F2E7] border-2 border-gold shrink-0 flex items-center justify-center overflow-hidden">
-            <svg viewBox="0 0 120 120" class="w-full h-full" aria-hidden="true">
-              <circle cx="60" cy="60" r="55" fill="#F7F2E7" stroke="#231811" stroke-width="3.5"/>
-              <text x="60" y="53" text-anchor="middle" font-family="Playfair Display, Georgia, serif" font-size="22" font-weight="800" font-style="italic" fill="#231811">Galery</text>
-              <text x="60" y="76" text-anchor="middle" font-family="Playfair Display, Georgia, serif" font-size="22" font-weight="800" font-style="italic" fill="#9A742B">Rasa</text>
-              <text x="60" y="95" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="8" font-weight="800" letter-spacing="1.2" fill="#6B4C1E">EST. 2025</text>
-            </svg>
+          <div class="w-11 h-11 rounded-full bg-[#F5EED8] border-2 border-gold shrink-0 flex items-center justify-center overflow-hidden shadow-sm">
+            <img
+              src="./Logo.jpeg"
+              alt="Profil Galery Rasa"
+              class="gr-brand-logo w-full h-full object-cover scale-[1.06]"
+              onerror="applyLogoFallback(this)"
+            />
           </div>
           <div>
             <div class="font-extrabold text-base leading-tight">Galery Rasa</div>
@@ -601,12 +588,13 @@
       <header class="sticky top-0 z-30 bg-[var(--bg-card)]/95 backdrop-blur-md border-b border-[var(--border-soft)] px-4 lg:px-8 py-3.5">
         <div class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-3 min-w-0">
-            <button type="button" onclick="navigateTo(isInternal() ? 'beranda' : 'katalog')" class="lg:hidden w-9 h-9 rounded-full p-0.5 bg-[#F7F2E7] border border-gold shrink-0 flex items-center justify-center overflow-hidden">
-              <svg viewBox="0 0 120 120" class="w-full h-full" aria-hidden="true">
-                <circle cx="60" cy="60" r="55" fill="#F7F2E7" stroke="#231811" stroke-width="4"/>
-                <text x="60" y="54" text-anchor="middle" font-family="Playfair Display, Georgia, serif" font-size="23" font-weight="800" font-style="italic" fill="#231811">Galery</text>
-                <text x="60" y="79" text-anchor="middle" font-family="Playfair Display, Georgia, serif" font-size="23" font-weight="800" font-style="italic" fill="#9A742B">Rasa</text>
-              </svg>
+            <button type="button" onclick="navigateTo(isInternal() ? 'beranda' : 'katalog')" class="lg:hidden w-9 h-9 rounded-full bg-[#F5EED8] border border-gold shrink-0 flex items-center justify-center overflow-hidden shadow-xs">
+              <img
+                src="./Logo.jpeg"
+                alt="Profil Galery Rasa"
+                class="gr-brand-logo w-full h-full object-cover scale-[1.06]"
+                onerror="applyLogoFallback(this)"
+              />
             </button>
             <div class="min-w-0">
               <h2 id="header-page-title" class="text-base lg:text-xl font-extrabold truncate">Beranda &amp; Saldo</h2>
@@ -624,8 +612,10 @@
               <i data-lucide="arrow-left" class="w-4 h-4"></i>
             </button>
 
-            <button type="button" onclick="syncAllData(true)" title="Refresh &amp; Sinkron Cloud" class="p-2 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-soft)] hover:opacity-80">
-              <i id="sync-icon" data-lucide="refresh-cw" class="w-4 h-4"></i>
+            <button id="btn-sync-cloud" type="button" onclick="syncAllData(true)" title="Refresh &amp; Sinkron Cloud" class="p-2 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-soft)] hover:opacity-80 disabled:opacity-60">
+              <span id="sync-icon-wrap" class="inline-flex items-center justify-center">
+                <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+              </span>
             </button>
 
             <button type="button" onclick="toggleTheme()" title="Mode Gelap / Terang" class="hidden sm:inline-flex p-2 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-soft)] hover:opacity-80">
@@ -960,15 +950,31 @@
     const DEFAULT_SUPABASE_URL = 'https://oxbinbnaoattnruryiuc.supabase.co';
     const DEFAULT_SUPABASE_ANON_KEY = 'TEMPEL_ANON_PUBLIC_KEY_DI_SINI';
     const DEFAULT_OWNER_PIN = '010125';
+    const DEFAULT_LOGO_PATH = './Logo.jpeg';
 
     const LS_URL_KEY = 'gr_supabase_url';
     const LS_ANON_KEY = 'gr_supabase_anon_key';
     const LS_THEME_KEY = 'gr_theme_mode';
     const LS_OWNER_PIN_KEY = 'gr_owner_pin_6';
+    const LS_CUSTOM_LOGO_KEY = 'gr_custom_logo_dataurl';
     const TAB_ORDER = ['beranda', 'so', 'belanja', 'hpp', 'katalog', 'branding'];
+
+    // Fallback SVG bergaya persis Logo.jpeg (muncul otomatis jika Logo.jpeg belum sejajar di folder preview)
+    const FALLBACK_LOGO_SVG = `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(`
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+        <rect width="240" height="240" fill="#F5EED8"/>
+        <circle cx="120" cy="120" r="108" fill="#F5EED8" stroke="#1A1A1A" stroke-width="4.5"/>
+        <circle cx="120" cy="120" r="97" fill="none" stroke="#C3A157" stroke-width="14"/>
+        <text x="120" y="106" text-anchor="middle" transform="rotate(-10 120 106)" font-family="Playfair Display, Georgia, serif" font-size="50" font-weight="900" font-style="italic" fill="#FFFFFF" stroke="#1E1E1E" stroke-width="7" paint-order="stroke fill">Galery</text>
+        <text x="122" y="150" text-anchor="middle" transform="rotate(-5 122 150)" font-family="Playfair Display, Georgia, serif" font-size="40" font-weight="900" font-style="italic" fill="#FFFFFF" stroke="#1E1E1E" stroke-width="6.5" paint-order="stroke fill">Rasa</text>
+        <path d="M 48 175 Q 120 157 192 175 Q 120 163 48 175 Z" fill="#1E1E1E"/>
+        <text x="120" y="191" text-anchor="middle" font-family="monospace, sans-serif" font-size="14" font-weight="700" letter-spacing="2.4" fill="#1E1E1E">EST. 2025</text>
+      </svg>
+    `)}`;
 
     let supabaseClient = null;
     let deferredInstallPrompt = null;
+    let isSyncing = false;
 
     // State Keypad PIN 6 Angka
     let isPinModalOpen = false;
@@ -1005,6 +1011,89 @@
       katalog: { title: 'Katalog Menu', subtitle: 'Etalase menu publik terkoneksi langsung ke WhatsApp Bisnis' },
       branding: { title: 'Branding & Copywriting', subtitle: 'Panduan identitas brand & bank copywriting siap salin' }
     };
+
+    // =========================================================================
+    // LOGO PROFIL & GENERATOR IKON PWA
+    // =========================================================================
+    function getActiveLogoSrc() {
+      return localStorage.getItem(LS_CUSTOM_LOGO_KEY) || DEFAULT_LOGO_PATH;
+    }
+
+    function applyLogoFallback(imgEl) {
+      if (!imgEl || imgEl.dataset.fallbackApplied === '1') return;
+      imgEl.dataset.fallbackApplied = '1';
+      imgEl.src = FALLBACK_LOGO_SVG;
+    }
+
+    function applyBrandLogos() {
+      const src = getActiveLogoSrc();
+      document.querySelectorAll('.gr-brand-logo').forEach((img) => {
+        img.dataset.fallbackApplied = '0';
+        img.src = src;
+      });
+      const fav = document.getElementById('app-favicon');
+      const touch = document.getElementById('app-touch-icon');
+      if (fav) fav.href = src;
+      if (touch) touch.href = src;
+    }
+
+    function handleUploadCustomLogo(input) {
+      const file = input?.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          // Kompres rapi ke 512x512 agar ringan disimpan di localStorage
+          const canvas = document.createElement('canvas');
+          canvas.width = 512;
+          canvas.height = 512;
+          const ctx = canvas.getContext('2d');
+          const size = Math.min(img.width, img.height);
+          const sx = (img.width - size) / 2;
+          const sy = (img.height - size) / 2;
+          ctx.drawImage(img, sx, sy, size, size, 0, 0, 512, 512);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+          localStorage.setItem(LS_CUSTOM_LOGO_KEY, dataUrl);
+          applyBrandLogos();
+          showToast('Logo profil diperbarui!', 'success');
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function resetCustomLogo() {
+      localStorage.removeItem(LS_CUSTOM_LOGO_KEY);
+      applyBrandLogos();
+      showToast('Logo dikembalikan ke file default ./Logo.jpeg', 'info');
+    }
+
+    function downloadPwaIconFromLogo(size) {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#F5EED8';
+        ctx.fillRect(0, 0, size, size);
+        const minDim = Math.min(img.width, img.height);
+        const sx = (img.width - minDim) / 2;
+        const sy = (img.height - minDim) / 2;
+        ctx.drawImage(img, sx, sy, minDim, minDim, 0, 0, size, size);
+        const link = document.createElement('a');
+        link.download = `icon-${size}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        showToast(`Berhasil mengunduh icon-${size}.png`, 'success');
+      };
+      img.onerror = () => {
+        showToast('Pastikan Logo.jpeg ada di folder yang sama atau pilih gambar dulu.', 'error');
+      };
+      img.src = getActiveLogoSrc();
+    }
 
     // =========================================================================
     // UTILITY FUNCTIONS
@@ -1143,14 +1232,19 @@
       document.getElementById('skeleton-overlay').classList.add('hidden');
     }
 
+    function setSyncSpinning(spinning) {
+      const wrap = document.getElementById('sync-icon-wrap');
+      const btn = document.getElementById('btn-sync-cloud');
+      if (wrap) wrap.classList.toggle('animate-spin', spinning);
+      if (btn) btn.disabled = spinning;
+    }
+
     // =========================================================================
-    // HYBRID AUTH: KEYPAD PIN 6 ANGKA + SUPABASE SESSION
+    // HYBRID AUTH: KEYPAD PIN 6 ANGKA + SUPABASE SESSION (SENYAP DI LATAR)
     // =========================================================================
     async function checkExistingSession() {
-      const quickBtn = document.getElementById('btn-hero-pin-quick');
       if (!supabaseClient) {
         state.hasActiveOwnerSession = false;
-        quickBtn.classList.add('hidden');
         return;
       }
 
@@ -1159,7 +1253,6 @@
         state.hasActiveOwnerSession = false;
         state.user = null;
         state.profile = null;
-        quickBtn.classList.add('hidden');
         return;
       }
 
@@ -1174,11 +1267,8 @@
         state.user = session.user;
         state.profile = roleRow;
         state.hasActiveOwnerSession = true;
-        document.getElementById('hero-pin-quick-label').textContent = `Buka Cepat ${roleRow.full_name || 'Owner'} (PIN 6 Angka)`;
-        quickBtn.classList.remove('hidden');
       } else {
         state.hasActiveOwnerSession = false;
-        quickBtn.classList.add('hidden');
       }
     }
 
@@ -1228,8 +1318,8 @@
       pinLocked = false;
 
       const statusBadge = state.hasActiveOwnerSession
-        ? `<div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Perangkat Terverifikasi (${esc(state.profile?.email || '')})</div>`
-        : `<div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 text-[11px] font-bold"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Perangkat Baru • Verifikasi Cloud 1x setelah PIN</div>`;
+        ? `<div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Perangkat Terverifikasi Cloud</div>`
+        : `<div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 text-[11px] font-bold"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Verifikasi Cloud 1x setelah PIN</div>`;
 
       openModal(
         'Masukkan PIN 6 Angka',
@@ -1376,7 +1466,7 @@
           ` : ''}
           <div>
             <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Email Akun Supabase</label>
-            <input id="login-email" type="email" required value="myjobaslam@gmail.com" class="gr-input" placeholder="nama@email.com" />
+            <input id="login-email" type="email" required class="gr-input" placeholder="Masukkan email Owner..." />
           </div>
           <div>
             <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Password Akun Supabase</label>
@@ -1462,7 +1552,6 @@
       state.accessRequests = [];
       state.userRoles = [];
       closeModal();
-      document.getElementById('btn-hero-pin-quick').classList.add('hidden');
       returnToHero();
       showToast('Berhasil keluar dari sesi cloud perangkat ini.', 'info');
     }
@@ -1557,9 +1646,10 @@
         if (notify) showToast('Supabase Anon Key belum dipasang.', 'error');
         return;
       }
+      if (isSyncing) return;
 
-      const syncIcon = document.getElementById('sync-icon');
-      if (syncIcon) syncIcon.classList.add('animate-spin');
+      isSyncing = true;
+      setSyncSpinning(true);
 
       try {
         const [pubInfoRes, catRes] = await Promise.all([
@@ -1619,7 +1709,8 @@
         console.error('Sync error:', err);
         showToast('Gagal sinkron data: ' + (err.message || 'Periksa koneksi Supabase'), 'error');
       } finally {
-        if (syncIcon) syncIcon.classList.remove('animate-spin');
+        isSyncing = false;
+        setSyncSpinning(false);
       }
     }
 
@@ -2791,7 +2882,7 @@
     }
 
     // =========================================================================
-    // VIEWER ACCESS REQUEST & SETTINGS MODAL (TERMASUK UBAH PIN 6 ANGKA)
+    // VIEWER ACCESS REQUEST & SETTINGS MODAL (TERMASUK LOGO PROFIL & PIN)
     // =========================================================================
     function openAccessRequestModal() {
       if (!supabaseClient) return openSupabaseSetupModal();
@@ -2933,6 +3024,30 @@
               <button type="submit" class="gr-btn-gold w-full py-2.5 text-xs">Simpan Profil Bisnis</button>
             </form>
 
+            <div class="space-y-3 pb-4 border-b border-[var(--border-soft)]">
+              <div class="font-extrabold text-xs uppercase tracking-wider text-goldDark dark:text-gold">Logo Profil &amp; Ikon PWA</div>
+              <div class="flex items-center gap-3 p-3 rounded-xl bg-[var(--bg-soft)]">
+                <div class="w-12 h-12 rounded-full bg-[#F5EED8] border-2 border-gold overflow-hidden shrink-0">
+                  <img src="${esc(getActiveLogoSrc())}" alt="Logo" class="gr-brand-logo w-full h-full object-cover scale-[1.06]" onerror="applyLogoFallback(this)" />
+                </div>
+                <div class="flex-1 min-w-0 text-xs">
+                  <div class="font-bold">Sumber Utama: <code>./Logo.jpeg</code></div>
+                  <div class="text-[11px] text-[var(--text-muted)]">Upload <code>Logo.jpeg</code> sejajar <code>index.html</code> di GitHub agar tampil di semua perangkat.</div>
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <label class="flex-1 text-center cursor-pointer py-2 px-3 rounded-xl bg-[var(--bg-soft)] border border-[var(--border-soft)] font-bold text-xs">
+                  Ganti Logo Lokal
+                  <input type="file" accept="image/*" class="hidden" onchange="handleUploadCustomLogo(this)" />
+                </label>
+                <button type="button" onclick="resetCustomLogo()" class="py-2 px-3 rounded-xl bg-[var(--bg-soft)] border border-[var(--border-soft)] font-bold text-xs">Reset</button>
+              </div>
+              <div class="flex gap-2">
+                <button type="button" onclick="downloadPwaIconFromLogo(192)" class="flex-1 py-2 px-3 rounded-xl border border-gold/40 bg-gold/10 text-goldDark dark:text-gold font-bold text-[11px]">Unduh icon-192.png</button>
+                <button type="button" onclick="downloadPwaIconFromLogo(512)" class="flex-1 py-2 px-3 rounded-xl border border-gold/40 bg-gold/10 text-goldDark dark:text-gold font-bold text-[11px]">Unduh icon-512.png</button>
+              </div>
+            </div>
+
             <form onsubmit="saveCustomPin(event)" class="space-y-3 pb-4 border-b border-[var(--border-soft)]">
               <div class="font-extrabold text-xs uppercase tracking-wider text-goldDark dark:text-gold">PIN Cepat Perangkat Ini (6 Angka)</div>
               <div class="flex items-center gap-2">
@@ -3036,6 +3151,7 @@
     // =========================================================================
     document.addEventListener('DOMContentLoaded', async () => {
       applySavedTheme();
+      applyBrandLogos();
       lucide.createIcons();
       const ok = initSupabase();
       if (ok) {
