@@ -1188,6 +1188,48 @@
     // =========================================================================
     // SUPABASE REALTIME SUBSCRIPTION (MULTI-DEVICE LIVE SYNC)
     // =========================================================================
+    let fallbackPollInterval = null;
+
+    function isWebSocketRestrictedEnv() {
+      try {
+        if (typeof WebSocket === 'undefined') return true;
+        const host = window.location.hostname || '';
+        const href = window.location.href || '';
+        if (
+          window.self !== window.top ||
+          window.location.protocol === 'about:' ||
+          window.location.protocol === 'blob:' ||
+          href.includes('usercontent.goog') ||
+          host.includes('webcontainer')
+        ) {
+          return true;
+        }
+        return false;
+      } catch (e) {
+        return true;
+      }
+    }
+
+    function startPollingFallback() {
+      if (fallbackPollInterval) return;
+      updateRealtimeBadge('SUBSCRIBED');
+      fallbackPollInterval = setInterval(async () => {
+        if (document.visibilityState === 'visible' && supabaseClient) {
+          await syncAllData(false, true);
+          if (!isInternal()) {
+            await checkViewerRequestStatus(false);
+          }
+        }
+      }, 6000);
+    }
+
+    function stopPollingFallback() {
+      if (fallbackPollInterval) {
+        clearInterval(fallbackPollInterval);
+        fallbackPollInterval = null;
+      }
+    }
+
     function updateRealtimeBadge(status) {
       const dot = document.getElementById('realtime-dot');
       const text = document.getElementById('realtime-text');
@@ -1207,6 +1249,11 @@
 
     async function setupRealtime() {
       if (!supabaseClient) return;
+
+      if (isWebSocketRestrictedEnv()) {
+        startPollingFallback();
+        return;
+      }
 
       if (realtimeChannel) {
         try {
@@ -1242,21 +1289,31 @@
         ? `galery-rasa-internal-${state.user?.id || 'owner'}`
         : 'galery-rasa-public-catalog';
 
-      let channel = supabaseClient.channel(channelName);
+      try {
+        let channel = supabaseClient.channel(channelName);
 
-      tablesToWatch.forEach((table) => {
-        channel = channel.on(
-          'postgres_changes',
-          { event: '*', schema: 'public', table },
-          (payload) => handleRealtimeEvent(table, payload)
-        );
-      });
+        tablesToWatch.forEach((table) => {
+          channel = channel.on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table },
+            (payload) => handleRealtimeEvent(table, payload)
+          );
+        });
 
-      channel.subscribe((status) => {
-        updateRealtimeBadge(status);
-      });
+        channel.subscribe((status) => {
+          if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+            startPollingFallback();
+          } else {
+            stopPollingFallback();
+            updateRealtimeBadge(status);
+          }
+        });
 
-      realtimeChannel = channel;
+        realtimeChannel = channel;
+      } catch (err) {
+        console.warn('WebSocket tidak diizinkan, beralih ke auto-sync berkala:', err);
+        startPollingFallback();
+      }
     }
 
     function handleRealtimeEvent(table, payload) {
@@ -1379,15 +1436,21 @@
       );
 
       try {
-        const { data: roles, error } = await supabaseClient
-          .from('user_roles')
-          .select('user_id, email, full_name, role, pin_code, is_active')
-          .eq('is_active', true)
-          .in('role', ['owner', 'developer'])
-          .order('role', { ascending: true });
+        let activeProfiles = [];
+        const rpcRes = await supabaseClient.rpc('get_active_profiles');
+        if (!rpcRes.error && Array.isArray(rpcRes.data)) {
+          activeProfiles = rpcRes.data;
+        } else {
+          const { data: roles, error } = await supabaseClient
+            .from('user_roles')
+            .select('user_id, email, full_name, role, pin_code, is_active')
+            .eq('is_active', true)
+            .in('role', ['owner', 'developer'])
+            .order('role', { ascending: true });
+          if (error) throw error;
+          activeProfiles = roles || [];
+        }
 
-        if (error) throw error;
-        const activeProfiles = roles || [];
         const savedMap = getSavedSessionsMap();
 
         if (!activeProfiles.length) {
@@ -1824,45 +1887,74 @@
 
       await checkViewerRequestStatus(false);
 
+      if (isWebSocketRestrictedEnv()) {
+        startPollingFallback();
+        return;
+      }
+
       if (viewerReqChannel) {
         try { await supabaseClient.removeChannel(viewerReqChannel); } catch (e) {}
         viewerReqChannel = null;
       }
 
-      viewerReqChannel = supabaseClient
-        .channel(`viewer-req-${reqId}`)
-        .on(
-          'postgres_changes',
-          {
-            event: 'UPDATE',
-            schema: 'public',
-            table: 'access_requests',
-            filter: `id=eq.${reqId}`
-          },
-          (payload) => {
-            if (payload?.new) {
-              renderViewerApprovalState(payload.new, true);
+      try {
+        viewerReqChannel = supabaseClient
+          .channel(`viewer-req-${reqId}`)
+          .on(
+            'postgres_changes',
+            {
+              event: 'UPDATE',
+              schema: 'public',
+              table: 'access_requests',
+              filter: `id=eq.${reqId}`
+            },
+            (payload) => {
+              if (payload?.new) {
+                renderViewerApprovalState(payload.new, true);
+              }
             }
-          }
-        )
-        .subscribe();
+          )
+          .subscribe((status) => {
+            if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+              startPollingFallback();
+            }
+          });
+      } catch (err) {
+        startPollingFallback();
+      }
     }
 
-    async function checkViewerRequestStatus(fromResume = false) {
+    async function checkViewerRequestStatus(notifyUser = false) {
       if (!supabaseClient || isInternal()) return;
       const reqId = localStorage.getItem(LS_VIEWER_REQ_ID_KEY);
       if (!reqId) return;
 
-      const { data: reqRow } = await supabaseClient
-        .from('access_requests')
-        .select('*')
-        .eq('id', reqId)
-        .maybeSingle();
+      try {
+        const { data: reqRow, error } = await supabaseClient
+          .from('access_requests')
+          .select('*')
+          .eq('id', reqId)
+          .maybeSingle();
 
-      if (reqRow) {
+        if (error || !reqRow) return;
+
         const lastNotified = localStorage.getItem(LS_VIEWER_NOTIFIED_KEY);
-        const shouldPopup = reqRow.status !== 'pending' && lastNotified !== `${reqRow.id}:${reqRow.status}`;
-        renderViewerApprovalState(reqRow, shouldPopup || fromResume);
+        const currentKey = `${reqRow.id}:${reqRow.status}`;
+        const shouldPopup = reqRow.status === 'approved' && lastNotified !== currentKey;
+
+        renderViewerApprovalState(reqRow, shouldPopup);
+
+        if (notifyUser) {
+          if (reqRow.status === 'approved') {
+            showToast('Permintaan aksesmu sudah disetujui!', 'success');
+          } else if (reqRow.status === 'rejected') {
+            showToast('Permintaan akses belum disetujui.', 'error');
+          } else {
+            showToast('Status masih menunggu persetujuan Owner.', 'info');
+          }
+        }
+      } catch (err) {
+        console.warn('Cek status akses viewer:', err);
       }
     }
 
@@ -2006,1339 +2098,8 @@
     }
 
     // =========================================================================
-    // DATA SYNCHRONIZATION (SUPABASE CLOUD)
+    // SETTINGS & ACCESS MANAGEMENT MODAL
     // =========================================================================
-    async function syncAllData(notify = false, silent = false) {
-      if (!supabaseClient) return;
-      if (isSyncing) return;
-      isSyncing = true;
-
-      const syncWrap = document.getElementById('sync-icon-wrap');
-      const syncBtn = document.getElementById('btn-sync-now');
-      if (!silent) {
-        if (syncWrap) syncWrap.classList.add('animate-spin');
-        if (syncBtn) syncBtn.disabled = true;
-      }
-
-      try {
-        // 1. Public data (always loaded for both Viewers and Owner)
-        const [pubInfoRes, catRes] = await Promise.all([
-          supabaseClient.from('public_business_info').select('*').maybeSingle(),
-          supabaseClient.from('catalog_items').select('*').order('sort_order', { ascending: true }).order('created_at', { ascending: false })
-        ]);
-
-        if (pubInfoRes.data) {
-          state.businessInfo = { ...state.businessInfo, ...pubInfoRes.data };
-        }
-        if (catRes.error) throw catRes.error;
-        state.catalogItems = catRes.data || [];
-
-        // 2. Internal data (strictly loaded only when authenticated as Owner/Developer)
-        if (isInternal()) {
-          const [
-            settingsRes,
-            walletsRes,
-            txRes,
-            invRes,
-            soRes,
-            purRes,
-            hppRes,
-            bkRes,
-            cwRes,
-            reqRes,
-            rolesRes
-          ] = await Promise.all([
-            supabaseClient.from('app_settings').select('*').eq('id', 1).maybeSingle(),
-            supabaseClient.from('wallets').select('*').order('created_at', { ascending: true }),
-            supabaseClient.from('wallet_transactions').select('*, wallets(name, wallet_type)').order('tx_date', { ascending: false }).limit(50),
-            supabaseClient.from('inventory_items').select('*').order('name', { ascending: true }),
-            supabaseClient.from('stock_opnames').select('*, inventory_items(name, unit)').order('checked_at', { ascending: false }).limit(40),
-            supabaseClient.from('purchases').select('*, wallets(name), purchase_items(*)').order('purchase_date', { ascending: false }).limit(40),
-            supabaseClient.from('hpp_recipes').select('*, hpp_ingredients(*)').order('created_at', { ascending: false }),
-            supabaseClient.from('brand_kit').select('*').eq('id', 1).maybeSingle(),
-            supabaseClient.from('copywritings').select('*').order('created_at', { ascending: false }),
-            supabaseClient.from('access_requests').select('*').order('created_at', { ascending: false }),
-            supabaseClient.from('user_roles').select('*').order('created_at', { ascending: true })
-          ]);
-
-          if (settingsRes.data) state.businessInfo = settingsRes.data;
-          state.wallets = walletsRes.data || [];
-          state.transactions = txRes.data || [];
-          state.inventory = invRes.data || [];
-          state.stockOpnames = soRes.data || [];
-          state.purchases = purRes.data || [];
-          state.hppRecipes = hppRes.data || [];
-          state.brandKit = bkRes.data || null;
-          state.copywritings = cwRes.data || [];
-          state.accessRequests = reqRes.data || [];
-          state.userRoles = rolesRes.data || [];
-        }
-
-        renderAll();
-        if (notify) showToast('Data tersinkron dengan Supabase.', 'success');
-      } catch (err) {
-        console.error('Sync error:', err);
-        if (!silent) {
-          showToast('Gagal sinkron data: ' + (err.message || 'Periksa koneksi Supabase'), 'error');
-        }
-      } finally {
-        isSyncing = false;
-        if (syncWrap) syncWrap.classList.remove('animate-spin');
-        if (syncBtn) syncBtn.disabled = false;
-      }
-    }
-
-    function renderAll() {
-      renderCatalog();
-      if (isInternal()) {
-        renderBeranda();
-        renderInventory();
-        renderStockOpnames();
-        renderPurchases();
-        renderHpp();
-        renderBranding();
-      }
-      lucide.createIcons();
-    }
-
-    // =========================================================================
-    // RENDER: BERANDA & SALDO MULTI-WALLET
-    // =========================================================================
-    function renderBeranda() {
-      const totalSaldo = state.wallets.reduce((sum, w) => sum + Number(w.balance || 0), 0);
-      const now = new Date();
-      const thisMonthTx = state.transactions.filter((t) => {
-        const d = new Date(t.tx_date);
-        return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
-      });
-
-      const income = thisMonthTx
-        .filter((t) => ['income', 'transfer_in'].includes(t.tx_type))
-        .reduce((s, t) => s + Number(t.amount || 0), 0);
-      const expense = thisMonthTx
-        .filter((t) => ['expense', 'transfer_out'].includes(t.tx_type))
-        .reduce((s, t) => s + Number(t.amount || 0), 0);
-
-      const lowStockCount = state.inventory.filter((i) => Number(i.current_stock) <= Number(i.min_stock)).length;
-      const publishedCatalog = state.catalogItems.filter((c) => c.is_published).length;
-      const pendingReqs = state.accessRequests.filter((r) => r.status === 'pending').length;
-
-      document.getElementById('kpi-total-saldo').textContent = fmtRp(totalSaldo);
-      document.getElementById('kpi-wallet-count').textContent = `${state.wallets.length} dompet aktif`;
-      document.getElementById('kpi-total-income').textContent = fmtRp(income);
-      document.getElementById('kpi-total-expense').textContent = fmtRp(expense);
-      document.getElementById('kpi-low-stock').textContent = `${lowStockCount} Item`;
-      document.getElementById('kpi-catalog-count').textContent = `${publishedCatalog} menu katalog publik`;
-      document.getElementById('mobile-pending-req-label').textContent = `${pendingReqs} menunggu persetujuan`;
-
-      document.getElementById('sidebar-total-balance').textContent = fmtRp(totalSaldo);
-      document.getElementById('sidebar-wallet-summary').textContent = state.wallets.length
-        ? state.wallets.slice(0, 2).map((w) => `${w.name}: ${fmtRp(w.balance)}`).join(' • ')
-        : 'Belum ada dompet';
-
-      const wList = document.getElementById('wallets-list');
-      if (!state.wallets.length) {
-        wList.innerHTML = `<div class="p-6 text-center rounded-2xl bg-[var(--bg-soft)] text-xs text-[var(--text-muted)]">Belum ada dompet. Klik <b>+ Dompet</b> untuk menambahkan kas Tunai, Bank, atau E-Wallet.</div>`;
-      } else {
-        const typeLabel = { cash: 'Tunai', bank: 'Bank', ewallet: 'E-Wallet' };
-        wList.innerHTML = state.wallets.map((w) => `
-          <div class="p-3.5 rounded-2xl bg-[var(--bg-soft)] border border-[var(--border-soft)] flex items-center justify-between gap-3">
-            <div>
-              <div class="font-bold text-sm">${esc(w.name)}</div>
-              <span class="inline-block mt-0.5 text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-gold/20 text-goldDark dark:text-gold">${typeLabel[w.wallet_type] || w.wallet_type}</span>
-            </div>
-            <div class="text-right">
-              <div class="font-extrabold text-sm">${fmtRp(w.balance)}</div>
-            </div>
-          </div>
-        `).join('');
-      }
-
-      const txList = document.getElementById('transactions-list');
-      if (!state.transactions.length) {
-        txList.innerHTML = `<div class="p-6 text-center rounded-2xl bg-[var(--bg-soft)] text-xs text-[var(--text-muted)]">Belum ada riwayat mutasi kas.</div>`;
-      } else {
-        txList.innerHTML = state.transactions.map((t) => {
-          const isPlus = ['income', 'transfer_in', 'adjustment'].includes(t.tx_type);
-          return `
-            <div class="p-3.5 rounded-2xl bg-[var(--bg-soft)] border border-[var(--border-soft)] flex items-center justify-between gap-3">
-              <div class="min-w-0">
-                <div class="font-bold text-xs sm:text-sm truncate">${esc(t.category)} ${t.notes ? '— ' + esc(t.notes) : ''}</div>
-                <div class="text-[11px] text-[var(--text-muted)] mt-0.5">${esc(t.wallets?.name || 'Dompet')} • ${fmtDate(t.tx_date)}</div>
-              </div>
-              <div class="flex items-center gap-2 shrink-0">
-                <span class="font-extrabold text-xs sm:text-sm ${isPlus ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}">
-                  ${isPlus ? '+' : '-'}${fmtRp(t.amount)}
-                </span>
-                <button type="button" onclick="deleteTransaction('${t.id}')" title="Hapus Mutasi" class="p-1.5 rounded-lg hover:bg-rose-500/15 text-[var(--text-muted)] hover:text-rose-600">
-                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                </button>
-              </div>
-            </div>
-          `;
-        }).join('');
-      }
-    }
-
-    function openWalletModal() {
-      openModal(
-        'Tambah Dompet Bisnis',
-        'Catat kas tunai, rekening bank, atau e-wallet Galery Rasa',
-        `
-        <form onsubmit="saveWallet(event)" class="space-y-4">
-          <div>
-            <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Nama Dompet</label>
-            <input id="w-name" type="text" required class="gr-input" placeholder="Contoh: Kas Tunai, BCA Bisnis, QRIS GoPay" />
-          </div>
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Jenis Dompet</label>
-              <select id="w-type" class="gr-input">
-                <option value="cash">Tunai</option>
-                <option value="bank">Bank</option>
-                <option value="ewallet">E-Wallet</option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Saldo Awal (Rp)</label>
-              <input id="w-balance" type="number" step="any" value="0" required class="gr-input" />
-            </div>
-          </div>
-          <button type="submit" class="gr-btn-primary w-full py-3 text-xs">Simpan Dompet</button>
-        </form>
-        `
-      );
-    }
-
-    async function saveWallet(e) {
-      e.preventDefault();
-      markLocalWrite();
-      const name = document.getElementById('w-name').value.trim();
-      const wallet_type = document.getElementById('w-type').value;
-      const balance = Number(document.getElementById('w-balance').value) || 0;
-
-      const { error } = await supabaseClient.from('wallets').insert({ name, wallet_type, balance });
-      if (error) return showToast('Gagal menyimpan dompet: ' + error.message, 'error');
-      closeModal();
-      showToast('Dompet berhasil ditambahkan!', 'success');
-      await syncAllData(false);
-    }
-
-    function openTxModal() {
-      if (!state.wallets.length) {
-        showToast('Tambahkan minimal 1 dompet terlebih dahulu.', 'error');
-        return openWalletModal();
-      }
-      const walletOptions = state.wallets.map((w) => `<option value="${w.id}">${esc(w.name)} (${fmtRp(w.balance)})</option>`).join('');
-      openModal(
-        'Catat Mutasi Kas',
-        'Saldo dompet otomatis diperbarui oleh trigger database',
-        `
-        <form onsubmit="saveTransaction(event)" class="space-y-4">
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Dompet</label>
-              <select id="tx-wallet" required class="gr-input">${walletOptions}</select>
-            </div>
-            <div>
-              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Tipe Mutasi</label>
-              <select id="tx-type" class="gr-input">
-                <option value="income">Pemasukan (+)</option>
-                <option value="expense">Pengeluaran (-)</option>
-                <option value="adjustment">Penyesuaian (+)</option>
-              </select>
-            </div>
-          </div>
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Nominal (Rp)</label>
-              <input id="tx-amount" type="number" min="1" step="any" required class="gr-input" placeholder="50000" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Kategori</label>
-              <input id="tx-category" type="text" required class="gr-input" value="Penjualan Harian" />
-            </div>
-          </div>
-          <div>
-            <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Catatan</label>
-            <input id="tx-notes" type="text" class="gr-input" placeholder="Opsional: keterangan transaksi" />
-          </div>
-          <button type="submit" class="gr-btn-primary w-full py-3 text-xs">Simpan Mutasi</button>
-        </form>
-        `
-      );
-    }
-
-    async function saveTransaction(e) {
-      e.preventDefault();
-      markLocalWrite();
-      const payload = {
-        wallet_id: document.getElementById('tx-wallet').value,
-        tx_type: document.getElementById('tx-type').value,
-        amount: Number(document.getElementById('tx-amount').value),
-        category: document.getElementById('tx-category').value.trim(),
-        notes: document.getElementById('tx-notes').value.trim(),
-        reference_type: 'manual',
-        created_by: state.user?.id || null
-      };
-      const { error } = await supabaseClient.from('wallet_transactions').insert(payload);
-      if (error) return showToast('Gagal mencatat mutasi: ' + error.message, 'error');
-      closeModal();
-      showToast('Mutasi tersimpan & saldo diperbarui!', 'success');
-      await syncAllData(false);
-    }
-
-    function deleteTransaction(id) {
-      openConfirmModal(
-        'Hapus Mutasi Kas',
-        'Hapus mutasi ini? Saldo dompet akan otomatis dikembalikan ke nominal sebelumnya.',
-        async () => {
-          markLocalWrite();
-          const { error } = await supabaseClient.from('wallet_transactions').delete().eq('id', id);
-          if (error) return showToast('Gagal menghapus mutasi: ' + error.message, 'error');
-          showToast('Mutasi dihapus & saldo disesuaikan.', 'success');
-          await syncAllData(false);
-        }
-      );
-    }
-
-    // =========================================================================
-    // RENDER & ACTIONS: STOCK OPNAME (S.O)
-    // =========================================================================
-    function renderInventory() {
-      const q = (document.getElementById('so-search-input')?.value || '').toLowerCase();
-      const filtered = state.inventory.filter((i) =>
-        i.name.toLowerCase().includes(q) || (i.category || '').toLowerCase().includes(q)
-      );
-      document.getElementById('inventory-count').textContent = filtered.length;
-
-      const list = document.getElementById('inventory-list');
-      if (!filtered.length) {
-        list.innerHTML = `<div class="p-6 text-center rounded-2xl bg-[var(--bg-soft)] text-xs text-[var(--text-muted)]">Belum ada data bahan baku. Klik <b>+ Bahan Baru</b> untuk mulai mencatat stok.</div>`;
-        return;
-      }
-
-      list.innerHTML = filtered.map((item) => {
-        const isLow = Number(item.current_stock) <= Number(item.min_stock);
-        return `
-          <div class="p-3.5 rounded-2xl bg-[var(--bg-soft)] border ${isLow ? 'border-amber-500/60' : 'border-[var(--border-soft)]'} flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div class="flex items-center gap-2">
-                <span class="font-bold text-sm">${esc(item.name)}</span>
-                ${isLow ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-800 dark:text-amber-300">Stok Menipis</span>` : ''}
-              </div>
-              <div class="text-[11px] text-[var(--text-muted)] mt-0.5">
-                ${esc(item.category)} • Harga terakhir: ${fmtRp(item.last_unit_price)}/${esc(item.unit)} • Min: ${fmtNum(item.min_stock)} ${esc(item.unit)}
-              </div>
-            </div>
-            <div class="flex items-center gap-2.5">
-              <div class="text-right">
-                <div class="font-extrabold text-sm">${fmtNum(item.current_stock)} ${esc(item.unit)}</div>
-              </div>
-              <button type="button" onclick="openStockOpnameModal('${item.id}')" class="px-2.5 py-1.5 rounded-lg gr-btn-gold text-[11px]">S.O</button>
-              <button type="button" onclick="openInventoryModal('${item.id}')" class="p-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-soft)]"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
-            </div>
-          </div>
-        `;
-      }).join('');
-      lucide.createIcons();
-    }
-
-    function renderStockOpnames() {
-      const list = document.getElementById('so-history-list');
-      if (!state.stockOpnames.length) {
-        list.innerHTML = `<div class="p-6 text-center rounded-2xl bg-[var(--bg-soft)] text-xs text-[var(--text-muted)]">Belum ada riwayat Stock Opname.</div>`;
-        return;
-      }
-      list.innerHTML = state.stockOpnames.map((so) => {
-        const diff = Number(so.variance || 0);
-        const diffClass = diff < 0 ? 'text-rose-600 dark:text-rose-400' : (diff > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-[var(--text-muted)]');
-        return `
-          <div class="p-3.5 rounded-2xl bg-[var(--bg-soft)] border border-[var(--border-soft)] space-y-1">
-            <div class="flex items-center justify-between gap-2">
-              <span class="font-bold text-xs sm:text-sm">${esc(so.inventory_items?.name || 'Bahan')}</span>
-              <span class="font-extrabold text-xs ${diffClass}">Selisih: ${diff > 0 ? '+' : ''}${fmtNum(diff)} ${esc(so.inventory_items?.unit || '')}</span>
-            </div>
-            <div class="text-[11px] text-[var(--text-muted)]">
-              Sistem: ${fmtNum(so.system_stock)} → Fisik: <b>${fmtNum(so.actual_stock)}</b> • ${fmtDate(so.checked_at)}
-            </div>
-            ${so.notes ? `<div class="text-[11px] italic text-[var(--text-muted)]">"${esc(so.notes)}"</div>` : ''}
-          </div>
-        `;
-      }).join('');
-    }
-
-    function openInventoryModal(editId = null) {
-      const item = editId ? state.inventory.find((i) => i.id === editId) : null;
-      openModal(
-        item ? 'Edit Bahan Baku' : 'Tambah Bahan Baku Baru',
-        'Terhubung langsung ke modul Belanja & Kalkulator HPP',
-        `
-        <form onsubmit="saveInventoryItem(event, '${editId || ''}')" class="space-y-4">
-          <div class="grid grid-cols-2 gap-3">
-            <div class="col-span-2">
-              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Nama Bahan</label>
-              <input id="inv-name" type="text" required value="${esc(item?.name || '')}" class="gr-input" placeholder="Contoh: Tepung Terigu, Minyak Goreng, Pouch 100g" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Kategori</label>
-              <input id="inv-category" type="text" value="${esc(item?.category || 'Bahan Baku')}" class="gr-input" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Satuan</label>
-              <input id="inv-unit" type="text" required value="${esc(item?.unit || 'gram')}" class="gr-input" placeholder="gram / kg / pcs / ml" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Stok Saat Ini</label>
-              <input id="inv-stock" type="number" step="any" required value="${item?.current_stock ?? 0}" class="gr-input" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Batas Stok Minimum</label>
-              <input id="inv-min" type="number" step="any" required value="${item?.min_stock ?? 0}" class="gr-input" />
-            </div>
-            <div class="col-span-2">
-              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Harga Satuan Terakhir (Rp per satuan di atas)</label>
-              <input id="inv-price" type="number" step="any" required value="${item?.last_unit_price ?? 0}" class="gr-input" />
-            </div>
-          </div>
-          <div class="flex items-center gap-2">
-            ${item ? `<button type="button" onclick="deleteInventoryItem('${item.id}')" class="px-4 py-3 rounded-xl bg-rose-500/15 text-rose-700 dark:text-rose-300 font-bold text-xs">Hapus</button>` : ''}
-            <button type="submit" class="gr-btn-primary flex-1 py-3 text-xs">Simpan Bahan</button>
-          </div>
-        </form>
-        `
-      );
-    }
-
-    async function saveInventoryItem(e, editId) {
-      e.preventDefault();
-      markLocalWrite();
-      const payload = {
-        name: document.getElementById('inv-name').value.trim(),
-        category: document.getElementById('inv-category').value.trim() || 'Bahan Baku',
-        unit: document.getElementById('inv-unit').value.trim() || 'pcs',
-        current_stock: Number(document.getElementById('inv-stock').value) || 0,
-        min_stock: Number(document.getElementById('inv-min').value) || 0,
-        last_unit_price: Number(document.getElementById('inv-price').value) || 0
-      };
-      const res = editId
-        ? await supabaseClient.from('inventory_items').update(payload).eq('id', editId)
-        : await supabaseClient.from('inventory_items').insert(payload);
-
-      if (res.error) return showToast('Gagal menyimpan bahan: ' + res.error.message, 'error');
-      closeModal();
-      showToast('Data bahan tersimpan!', 'success');
-      await syncAllData(false);
-    }
-
-    function deleteInventoryItem(id) {
-      openConfirmModal(
-        'Hapus Bahan Baku',
-        'Hapus bahan baku ini beserta riwayat Stock Opname-nya?',
-        async () => {
-          markLocalWrite();
-          const { error } = await supabaseClient.from('inventory_items').delete().eq('id', id);
-          if (error) return showToast('Gagal menghapus: ' + error.message, 'error');
-          showToast('Bahan dihapus.', 'info');
-          await syncAllData(false);
-        }
-      );
-    }
-
-    function openStockOpnameModal(preselectId = '') {
-      if (!state.inventory.length) {
-        showToast('Tambahkan bahan baku dulu sebelum melakukan S.O.', 'error');
-        return openInventoryModal();
-      }
-      const options = state.inventory.map((i) =>
-        `<option value="${i.id}" data-stock="${i.current_stock}" data-unit="${esc(i.unit)}" ${i.id === preselectId ? 'selected' : ''}>${esc(i.name)} (Sistem: ${fmtNum(i.current_stock)} ${esc(i.unit)})</option>`
-      ).join('');
-
-      openModal(
-        'Input Stock Opname (S.O)',
-        'Stok fisik akan langsung menyinkronkan stok sistem otomatis',
-        `
-        <form onsubmit="saveStockOpname(event)" class="space-y-4">
-          <div>
-            <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Pilih Bahan</label>
-            <select id="so-item-select" onchange="syncSoSystemStock()" class="gr-input">${options}</select>
-          </div>
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Stok di Sistem</label>
-              <input id="so-sys-stock" type="number" step="any" readonly class="gr-input opacity-75" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Stok Fisik Aktual</label>
-              <input id="so-act-stock" type="number" step="any" required class="gr-input" placeholder="Hasil hitung fisik" />
-            </div>
-          </div>
-          <div>
-            <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Catatan Selisih</label>
-            <input id="so-notes" type="text" class="gr-input" placeholder="Contoh: Pemakaian produksi batch pagi" />
-          </div>
-          <button type="submit" class="gr-btn-gold w-full py-3 text-xs">Simpan Hasil S.O</button>
-        </form>
-        `
-      );
-      syncSoSystemStock();
-    }
-
-    function syncSoSystemStock() {
-      const sel = document.getElementById('so-item-select');
-      const opt = sel?.options[sel.selectedIndex];
-      if (!opt) return;
-      document.getElementById('so-sys-stock').value = opt.dataset.stock || 0;
-    }
-
-    async function saveStockOpname(e) {
-      e.preventDefault();
-      markLocalWrite();
-      const payload = {
-        item_id: document.getElementById('so-item-select').value,
-        system_stock: Number(document.getElementById('so-sys-stock').value) || 0,
-        actual_stock: Number(document.getElementById('so-act-stock').value) || 0,
-        notes: document.getElementById('so-notes').value.trim(),
-        checked_by: state.user?.id || null
-      };
-      const { error } = await supabaseClient.from('stock_opnames').insert(payload);
-      if (error) return showToast('Gagal menyimpan S.O: ' + error.message, 'error');
-      closeModal();
-      showToast('Stock Opname tercatat & stok bahan diperbarui!', 'success');
-      await syncAllData(false);
-    }
-
-    // =========================================================================
-    // RENDER & ACTIONS: BELANJA & NOTA (TERKORELASI KE S.O & WALLET)
-    // =========================================================================
-    function renderPurchases() {
-      const grid = document.getElementById('purchases-list');
-      if (!state.purchases.length) {
-        grid.innerHTML = `<div class="lg:col-span-2 gr-card p-8 text-center text-xs text-[var(--text-muted)]">Belum ada catatan belanja. Klik <b>+ Catat Belanja Baru</b> untuk mencatat belanja bahan dan foto nota.</div>`;
-        return;
-      }
-
-      grid.innerHTML = state.purchases.map((p) => {
-        const itemsHtml = (p.purchase_items || []).map((it) => `
-          <div class="flex items-center justify-between text-xs py-1 border-b border-[var(--border-soft)] last:border-0">
-            <span>${esc(it.item_name)} <span class="text-[var(--text-muted)]">(${fmtNum(it.qty)} ${esc(it.unit)} × ${fmtRp(it.unit_price)})</span></span>
-            <span class="font-bold">${fmtRp(it.subtotal)}</span>
-          </div>
-        `).join('');
-
-        return `
-          <div class="gr-card p-5 space-y-3">
-            <div class="flex items-start justify-between gap-3">
-              <div>
-                <div class="font-extrabold text-sm">${esc(p.supplier_name || 'Belanja Bahan')}</div>
-                <div class="text-[11px] text-[var(--text-muted)]">${fmtDate(p.purchase_date)} • ${esc(p.wallets?.name || 'Tanpa dompet')}</div>
-              </div>
-              <div class="text-right">
-                <div class="font-extrabold text-base text-goldDark dark:text-gold">${fmtRp(p.total_amount)}</div>
-                ${p.receipt_url ? `<button type="button" onclick="viewReceipt('${esc(p.receipt_url)}')" class="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 hover:underline">Lihat Nota</button>` : ''}
-              </div>
-            </div>
-            <div class="p-3 rounded-xl bg-[var(--bg-soft)]">${itemsHtml || '<span class="text-xs text-[var(--text-muted)]">Tidak ada rincian item</span>'}</div>
-            ${p.notes ? `<p class="text-xs text-[var(--text-muted)] italic">${esc(p.notes)}</p>` : ''}
-          </div>
-        `;
-      }).join('');
-    }
-
-    function openPurchaseModal() {
-      const walletOpts = `<option value="">-- Tidak potong dompet --</option>` +
-        state.wallets.map((w) => `<option value="${w.id}">${esc(w.name)} (${fmtRp(w.balance)})</option>`).join('');
-
-      openModal(
-        'Catat Belanja & Nota',
-        'Item yang ditautkan ke stok bahan otomatis menambah saldo S.O',
-        `
-        <form onsubmit="savePurchase(event)" class="space-y-4">
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Toko / Supplier</label>
-              <input id="pur-supplier" type="text" required class="gr-input" placeholder="Contoh: Pasar Blimbing / Agen Bahan" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Sumber Dana (Dompet)</label>
-              <select id="pur-wallet" class="gr-input">${walletOpts}</select>
-            </div>
-          </div>
-
-          <div class="space-y-2">
-            <div class="flex items-center justify-between">
-              <label class="text-xs font-bold text-[var(--text-muted)]">Rincian Barang Belanja</label>
-              <button type="button" onclick="addPurchaseItemRow()" class="text-xs font-bold text-goldDark dark:text-gold hover:underline">+ Tambah Baris</button>
-            </div>
-            <div id="pur-items-container" class="space-y-2"></div>
-            <div class="flex items-center justify-between p-3 rounded-xl bg-[var(--bg-soft)] text-xs font-extrabold">
-              <span>Total Belanja</span>
-              <span id="pur-total-preview" class="text-sm text-goldDark dark:text-gold">Rp 0</span>
-            </div>
-          </div>
-
-          <div>
-            <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Foto Nota (Opsional • Privat di Bucket Receipts)</label>
-            <input id="pur-receipt-file" type="file" accept="image/*" class="gr-input !py-2 text-xs" />
-          </div>
-
-          <div>
-            <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Catatan</label>
-            <input id="pur-notes" type="text" class="gr-input" placeholder="Catatan tambahan belanja..." />
-          </div>
-
-          <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
-            <input id="pur-deduct-wallet" type="checkbox" checked class="rounded" />
-            <span>Otomatis catat pengeluaran &amp; potong saldo dompet yang dipilih</span>
-          </label>
-
-          <button id="btn-save-purchase" type="submit" class="gr-btn-gold w-full py-3 text-xs">Simpan Belanja &amp; Sinkron Stok</button>
-        </form>
-        `
-      );
-      addPurchaseItemRow();
-    }
-
-    function addPurchaseItemRow() {
-      const container = document.getElementById('pur-items-container');
-      const invOpts = `<option value="">-- Item Bebas (Non-Stok) --</option>` +
-        state.inventory.map((i) => `<option value="${i.id}" data-name="${esc(i.name)}" data-unit="${esc(i.unit)}" data-price="${i.last_unit_price}">${esc(i.name)} (${esc(i.unit)})</option>`).join('');
-
-      const row = document.createElement('div');
-      row.className = 'pur-row p-3 rounded-xl bg-[var(--bg-soft)] border border-[var(--border-soft)] space-y-2';
-      row.innerHTML = `
-        <div class="flex items-center gap-2">
-          <select onchange="onPurchaseInvChange(this)" class="pur-inv gr-input !py-1.5 !text-xs flex-1">${invOpts}</select>
-          <button type="button" onclick="this.closest('.pur-row').remove(); updatePurchaseTotal();" class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-500/10"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
-        </div>
-        <div class="grid grid-cols-12 gap-2">
-          <input type="text" required placeholder="Nama barang" class="pur-name gr-input !py-1.5 !text-xs col-span-5" />
-          <input type="number" step="any" min="0.001" required placeholder="Qty" oninput="updatePurchaseTotal()" class="pur-qty gr-input !py-1.5 !text-xs col-span-2" />
-          <input type="text" required value="pcs" placeholder="Unit" class="pur-unit gr-input !py-1.5 !text-xs col-span-2" />
-          <input type="number" step="any" min="0" required placeholder="Harga" oninput="updatePurchaseTotal()" class="pur-price gr-input !py-1.5 !text-xs col-span-3" />
-        </div>
-      `;
-      container.appendChild(row);
-      lucide.createIcons();
-    }
-
-    function onPurchaseInvChange(sel) {
-      const opt = sel.options[sel.selectedIndex];
-      const row = sel.closest('.pur-row');
-      if (opt && opt.value) {
-        row.querySelector('.pur-name').value = opt.dataset.name || '';
-        row.querySelector('.pur-unit').value = opt.dataset.unit || 'pcs';
-        row.querySelector('.pur-price').value = opt.dataset.price || 0;
-        updatePurchaseTotal();
-      }
-    }
-
-    function updatePurchaseTotal() {
-      let total = 0;
-      document.querySelectorAll('.pur-row').forEach((r) => {
-        const q = Number(r.querySelector('.pur-qty').value) || 0;
-        const p = Number(r.querySelector('.pur-price').value) || 0;
-        total += q * p;
-      });
-      const el = document.getElementById('pur-total-preview');
-      if (el) el.textContent = fmtRp(total);
-      return total;
-    }
-
-    async function savePurchase(e) {
-      e.preventDefault();
-      markLocalWrite();
-      const btn = document.getElementById('btn-save-purchase');
-      btn.disabled = true;
-      btn.textContent = 'Menyimpan...';
-
-      try {
-        const rows = Array.from(document.querySelectorAll('.pur-row'));
-        if (!rows.length) throw new Error('Minimal masukkan 1 barang belanja.');
-
-        const items = rows.map((r) => ({
-          inventory_item_id: r.querySelector('.pur-inv').value || null,
-          item_name: r.querySelector('.pur-name').value.trim(),
-          qty: Number(r.querySelector('.pur-qty').value),
-          unit: r.querySelector('.pur-unit').value.trim() || 'pcs',
-          unit_price: Number(r.querySelector('.pur-price').value)
-        }));
-        const totalAmount = items.reduce((s, it) => s + (it.qty * it.unit_price), 0);
-        const walletId = document.getElementById('pur-wallet').value || null;
-        const supplier = document.getElementById('pur-supplier').value.trim();
-        const notes = document.getElementById('pur-notes').value.trim();
-
-        let receiptPath = '';
-        const fileInput = document.getElementById('pur-receipt-file');
-        if (fileInput.files && fileInput.files[0]) {
-          const f = fileInput.files[0];
-          const ext = f.name.split('.').pop() || 'jpg';
-          const path = `nota_${Date.now()}.${ext}`;
-          const { error: upErr } = await supabaseClient.storage.from('receipts').upload(path, f);
-          if (upErr) throw upErr;
-          receiptPath = path;
-        }
-
-        const { data: purchase, error: purErr } = await supabaseClient
-          .from('purchases')
-          .insert({
-            wallet_id: walletId,
-            supplier_name: supplier,
-            total_amount: totalAmount,
-            receipt_url: receiptPath,
-            notes,
-            created_by: state.user?.id || null
-          })
-          .select()
-          .single();
-        if (purErr) throw purErr;
-
-        const itemsPayload = items.map((it) => ({ ...it, purchase_id: purchase.id }));
-        const { error: itemsErr } = await supabaseClient.from('purchase_items').insert(itemsPayload);
-        if (itemsErr) throw itemsErr;
-
-        if (walletId && totalAmount > 0 && document.getElementById('pur-deduct-wallet').checked) {
-          const { error: txErr } = await supabaseClient.from('wallet_transactions').insert({
-            wallet_id: walletId,
-            tx_type: 'expense',
-            amount: totalAmount,
-            category: 'Belanja Bahan',
-            reference_type: 'purchase',
-            reference_id: purchase.id,
-            notes: supplier,
-            created_by: state.user?.id || null
-          });
-          if (txErr) throw txErr;
-        }
-
-        closeModal();
-        showToast('Belanja tersimpan, stok S.O & saldo otomatis diperbarui!', 'success');
-        await syncAllData(false);
-      } catch (err) {
-        showToast('Gagal menyimpan belanja: ' + err.message, 'error');
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Simpan Belanja & Sinkron Stok';
-      }
-    }
-
-    async function viewReceipt(path) {
-      const { data, error } = await supabaseClient.storage.from('receipts').createSignedUrl(path, 300);
-      if (error || !data?.signedUrl) return showToast('Gagal memuat nota.', 'error');
-      openModal('Arsip Foto Nota', 'Tautan aman berlaku 5 menit', `<img src="${data.signedUrl}" alt="Foto Nota" class="w-full rounded-2xl border border-[var(--border-soft)]" />`);
-    }
-
-    // =========================================================================
-    // RENDER & ACTIONS: KALKULATOR HPP
-    // =========================================================================
-    function renderHpp() {
-      const grid = document.getElementById('hpp-list');
-      if (!state.hppRecipes.length) {
-        grid.innerHTML = `<div class="lg:col-span-3 gr-card p-8 text-center text-xs text-[var(--text-muted)]">Belum ada perhitungan HPP tersimpan. Klik <b>+ Hitung HPP Baru</b> untuk menghitung modal per porsi/kemasan.</div>`;
-        return;
-      }
-
-      grid.innerHTML = state.hppRecipes.map((r) => {
-        const profitUnit = Number(r.recommended_price) - Number(r.hpp_per_unit);
-        return `
-          <div class="gr-card p-5 flex flex-col justify-between gap-4">
-            <div class="space-y-3">
-              <div class="flex items-start justify-between gap-2">
-                <div>
-                  <h4 class="font-extrabold text-base">${esc(r.product_name)}</h4>
-                  <span class="text-[11px] text-[var(--text-muted)]">Yield: ${r.batch_yield} porsi/pack • Target Margin ${fmtNum(r.target_margin_pct)}%</span>
-                </div>
-                <button type="button" onclick="deleteHpp('${r.id}')" class="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-rose-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
-              </div>
-
-              <div class="grid grid-cols-2 gap-2.5 p-3 rounded-2xl bg-[var(--bg-soft)]">
-                <div>
-                  <div class="text-[10px] font-bold uppercase text-[var(--text-muted)]">HPP / Unit</div>
-                  <div class="font-extrabold text-sm">${fmtRp(r.hpp_per_unit)}</div>
-                </div>
-                <div>
-                  <div class="text-[10px] font-bold uppercase text-[var(--text-muted)]">Rekomendasi Jual</div>
-                  <div class="font-extrabold text-sm text-emerald-700 dark:text-emerald-400">${fmtRp(r.recommended_price)}</div>
-                </div>
-                <div>
-                  <div class="text-[10px] font-bold uppercase text-[var(--text-muted)]">Modal Bahan</div>
-                  <div class="text-xs font-bold">${fmtRp(r.total_ingredient_cost)}</div>
-                </div>
-                <div>
-                  <div class="text-[10px] font-bold uppercase text-[var(--text-muted)]">Est. Laba / Unit</div>
-                  <div class="text-xs font-bold text-goldDark dark:text-gold">+${fmtRp(profitUnit)}</div>
-                </div>
-              </div>
-
-              <div class="text-xs space-y-1">
-                ${(r.hpp_ingredients || []).map((ing) => `
-                  <div class="flex justify-between text-[11px] text-[var(--text-muted)]">
-                    <span>${esc(ing.ingredient_name)} (${fmtNum(ing.qty_used)} ${esc(ing.unit)})</span>
-                    <span>${fmtRp(ing.line_cost)}</span>
-                  </div>
-                `).join('')}
-              </div>
-            </div>
-
-            <button type="button" onclick="openCatalogModal(null, '${r.id}')" class="w-full py-2.5 rounded-xl border border-gold/50 bg-gold/10 text-goldDark dark:text-gold font-bold text-xs hover:bg-gold/20">
-              Terbitkan ke Katalog Menu →
-            </button>
-          </div>
-        `;
-      }).join('');
-      lucide.createIcons();
-    }
-
-    function openHppModal() {
-      const defMargin = state.businessInfo?.default_margin_pct ?? 35;
-      openModal(
-        'Kalkulator HPP Produk',
-        'Hitung modal bahan, kemasan, dan overhead secara otomatis',
-        `
-        <form onsubmit="saveHpp(event)" class="space-y-4">
-          <div class="grid grid-cols-2 gap-3">
-            <div class="col-span-2">
-              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Nama Produk</label>
-              <input id="hpp-name" type="text" required class="gr-input" placeholder="Contoh: Keripik Pisang Cokelat Lumer" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Hasil per Batch (Porsi/Pack)</label>
-              <input id="hpp-yield" type="number" min="1" value="10" required oninput="recalcHpp()" class="gr-input" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Target Margin (%)</label>
-              <input id="hpp-margin" type="number" min="1" max="90" step="any" value="${defMargin}" required oninput="recalcHpp()" class="gr-input" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Biaya Kemasan / Batch (Rp)</label>
-              <input id="hpp-pack" type="number" min="0" step="any" value="0" oninput="recalcHpp()" class="gr-input" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Overhead Gas/Listrik (Rp)</label>
-              <input id="hpp-overhead" type="number" min="0" step="any" value="0" oninput="recalcHpp()" class="gr-input" />
-            </div>
-          </div>
-
-          <div class="space-y-2">
-            <div class="flex items-center justify-between">
-              <label class="text-xs font-bold text-[var(--text-muted)]">Komposisi Bahan Resep</label>
-              <button type="button" onclick="addHppIngredientRow()" class="text-xs font-bold text-goldDark dark:text-gold hover:underline">+ Tambah Bahan</button>
-            </div>
-            <div id="hpp-ing-container" class="space-y-2"></div>
-          </div>
-
-          <div class="p-3.5 rounded-2xl bg-[var(--bg-soft)] border border-[var(--border-soft)] grid grid-cols-3 gap-2 text-center">
-            <div>
-              <div class="text-[10px] font-bold text-[var(--text-muted)]">MODAL BATCH</div>
-              <div id="hpp-prev-batch" class="font-extrabold text-xs mt-0.5">Rp 0</div>
-            </div>
-            <div>
-              <div class="text-[10px] font-bold text-[var(--text-muted)]">HPP / UNIT</div>
-              <div id="hpp-prev-unit" class="font-extrabold text-xs mt-0.5">Rp 0</div>
-            </div>
-            <div>
-              <div class="text-[10px] font-bold text-[var(--text-muted)]">REK. JUAL</div>
-              <div id="hpp-prev-sell" class="font-extrabold text-xs text-emerald-700 dark:text-emerald-400 mt-0.5">Rp 0</div>
-            </div>
-          </div>
-
-          <button type="submit" class="gr-btn-primary w-full py-3 text-xs">Simpan Resep &amp; HPP</button>
-        </form>
-        `
-      );
-      addHppIngredientRow();
-    }
-
-    function addHppIngredientRow() {
-      const container = document.getElementById('hpp-ing-container');
-      const invOpts = `<option value="">-- Input Manual --</option>` +
-        state.inventory.map((i) => `<option value="${i.id}" data-name="${esc(i.name)}" data-unit="${esc(i.unit)}" data-price="${i.last_unit_price}">${esc(i.name)} (${fmtRp(i.last_unit_price)}/${esc(i.unit)})</option>`).join('');
-
-      const row = document.createElement('div');
-      row.className = 'hpp-row p-2.5 rounded-xl bg-[var(--bg-soft)] border border-[var(--border-soft)] space-y-2';
-      row.innerHTML = `
-        <div class="flex items-center gap-2">
-          <select onchange="onHppInvChange(this)" class="hpp-inv gr-input !py-1.5 !text-xs flex-1">${invOpts}</select>
-          <button type="button" onclick="this.closest('.hpp-row').remove(); recalcHpp();" class="p-1 text-rose-600"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
-        </div>
-        <div class="grid grid-cols-12 gap-2">
-          <input type="text" required placeholder="Nama bahan" class="hpp-iname gr-input !py-1.5 !text-xs col-span-5" />
-          <input type="number" step="any" min="0.001" required placeholder="Qty" oninput="recalcHpp()" class="hpp-iqty gr-input !py-1.5 !text-xs col-span-2" />
-          <input type="text" required value="gram" placeholder="Unit" class="hpp-iunit gr-input !py-1.5 !text-xs col-span-2" />
-          <input type="number" step="any" min="0" required placeholder="Harga/unit" oninput="recalcHpp()" class="hpp-icost gr-input !py-1.5 !text-xs col-span-3" />
-        </div>
-      `;
-      container.appendChild(row);
-      lucide.createIcons();
-    }
-
-    function onHppInvChange(sel) {
-      const opt = sel.options[sel.selectedIndex];
-      const row = sel.closest('.hpp-row');
-      if (opt && opt.value) {
-        row.querySelector('.hpp-iname').value = opt.dataset.name || '';
-        row.querySelector('.hpp-iunit').value = opt.dataset.unit || 'gram';
-        row.querySelector('.hpp-icost').value = opt.dataset.price || 0;
-        recalcHpp();
-      }
-    }
-
-    function recalcHpp() {
-      let ingCost = 0;
-      document.querySelectorAll('.hpp-row').forEach((r) => {
-        const q = Number(r.querySelector('.hpp-iqty').value) || 0;
-        const c = Number(r.querySelector('.hpp-icost').value) || 0;
-        ingCost += q * c;
-      });
-      const pack = Number(document.getElementById('hpp-pack')?.value) || 0;
-      const overhead = Number(document.getElementById('hpp-overhead')?.value) || 0;
-      const batchYield = Math.max(1, Number(document.getElementById('hpp-yield')?.value) || 1);
-      const margin = Math.min(90, Math.max(0, Number(document.getElementById('hpp-margin')?.value) || 0));
-
-      const totalBatch = ingCost + pack + overhead;
-      const hppUnit = totalBatch / batchYield;
-      const recPrice = Math.ceil((hppUnit / (1 - margin / 100)) / 500) * 500;
-
-      document.getElementById('hpp-prev-batch').textContent = fmtRp(totalBatch);
-      document.getElementById('hpp-prev-unit').textContent = fmtRp(hppUnit);
-      document.getElementById('hpp-prev-sell').textContent = fmtRp(recPrice);
-
-      return { ingCost, pack, overhead, batchYield, margin, hppUnit, recPrice };
-    }
-
-    async function saveHpp(e) {
-      e.preventDefault();
-      markLocalWrite();
-      const calc = recalcHpp();
-      const rows = Array.from(document.querySelectorAll('.hpp-row'));
-      if (!rows.length) return showToast('Tambahkan minimal 1 bahan resep.', 'error');
-
-      const { data: recipe, error: rErr } = await supabaseClient
-        .from('hpp_recipes')
-        .insert({
-          product_name: document.getElementById('hpp-name').value.trim(),
-          batch_yield: calc.batchYield,
-          overhead_cost: calc.overhead,
-          packaging_cost: calc.pack,
-          target_margin_pct: calc.margin,
-          total_ingredient_cost: calc.ingCost,
-          hpp_per_unit: calc.hppUnit,
-          recommended_price: calc.recPrice
-        })
-        .select()
-        .single();
-      if (rErr) return showToast('Gagal menyimpan HPP: ' + rErr.message, 'error');
-
-      const ingredients = rows.map((r) => ({
-        recipe_id: recipe.id,
-        inventory_item_id: r.querySelector('.hpp-inv').value || null,
-        ingredient_name: r.querySelector('.hpp-iname').value.trim(),
-        qty_used: Number(r.querySelector('.hpp-iqty').value),
-        unit: r.querySelector('.hpp-iunit').value.trim() || 'gram',
-        unit_cost: Number(r.querySelector('.hpp-icost').value)
-      }));
-
-      const { error: iErr } = await supabaseClient.from('hpp_ingredients').insert(ingredients);
-      if (iErr) return showToast('Resep tersimpan, tapi bahan gagal: ' + iErr.message, 'error');
-
-      closeModal();
-      showToast('Perhitungan HPP berhasil disimpan!', 'success');
-      await syncAllData(false);
-    }
-
-    function deleteHpp(id) {
-      openConfirmModal(
-        'Hapus Perhitungan HPP',
-        'Hapus resep & perhitungan HPP ini dari database?',
-        async () => {
-          markLocalWrite();
-          const { error } = await supabaseClient.from('hpp_recipes').delete().eq('id', id);
-          if (error) return showToast('Gagal menghapus HPP: ' + error.message, 'error');
-          showToast('Resep HPP dihapus.', 'info');
-          await syncAllData(false);
-        }
-      );
-    }
-
-    // =========================================================================
-    // RENDER & ACTIONS: KATALOG MENU PUBLIK + WHATSAPP BISNIS
-    // =========================================================================
-    function renderCatalog() {
-      const waRaw = state.businessInfo?.whatsapp_number || '';
-      const waClean = cleanWaNumber(waRaw);
-      const waBox = document.getElementById('catalog-wa-status');
-      if (waClean) {
-        waBox.innerHTML = `
-          <span class="flex items-center gap-2 font-semibold text-emerald-800 dark:text-emerald-300">
-            <i data-lucide="message-circle" class="w-4 h-4"></i>
-            Pemesanan WhatsApp Bisnis aktif: +${esc(waClean)}
-          </span>
-          <a href="https://wa.me/${waClean}" target="_blank" rel="noopener" class="font-bold text-xs underline">Chat Langsung →</a>
-        `;
-      } else {
-        waBox.innerHTML = `
-          <span class="text-[var(--text-muted)]">Kontak WhatsApp bisnis belum diatur oleh Owner Galery Rasa.</span>
-          ${isInternal() ? `<button type="button" onclick="openSettingsModal('bisnis')" class="font-bold text-goldDark dark:text-gold underline">Atur Nomor WA</button>` : ''}
-        `;
-      }
-
-      const cats = ['Semua', ...new Set(state.catalogItems.map((c) => c.category || 'Snack'))];
-      if (!cats.includes(state.catalogCategory)) state.catalogCategory = 'Semua';
-
-      document.getElementById('catalog-category-pills').innerHTML = cats.map((cat) => `
-        <button type="button" data-cat="${esc(cat)}" onclick="state.catalogCategory=this.dataset.cat; renderCatalog();" class="px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition ${state.catalogCategory === cat ? 'bg-espresso text-[#F8E7BD] dark:bg-gold dark:text-espresso' : 'bg-[var(--bg-card)] border border-[var(--border-soft)] text-[var(--text-muted)]'}">
-          ${esc(cat)}
-        </button>
-      `).join('');
-
-      const q = (document.getElementById('catalog-search-input')?.value || '').toLowerCase();
-      const filtered = state.catalogItems.filter((item) => {
-        const matchCat = state.catalogCategory === 'Semua' || (item.category || 'Snack') === state.catalogCategory;
-        const matchQ = item.name.toLowerCase().includes(q) || (item.description || '').toLowerCase().includes(q);
-        return matchCat && matchQ;
-      });
-
-      const grid = document.getElementById('catalog-grid');
-      if (!filtered.length) {
-        grid.innerHTML = `
-          <div class="sm:col-span-2 xl:col-span-3 gr-card p-10 text-center space-y-2">
-            <div class="font-extrabold text-sm">Katalog menu masih kosong</div>
-            <p class="text-xs text-[var(--text-muted)]">Belum ada menu yang dipublikasikan oleh ${esc(state.businessInfo?.business_name || 'Galery Rasa')}.</p>
-          </div>
-        `;
-        lucide.createIcons();
-        return;
-      }
-
-      grid.innerHTML = filtered.map((item) => {
-        const waText = encodeURIComponent(`Halo ${state.businessInfo?.business_name || 'Galery Rasa'}, saya ingin pesan *${item.name}* (${fmtRp(item.selling_price)}). Apakah stok tersedia?`);
-        const waHref = waClean ? `https://wa.me/${waClean}?text=${waText}` : '#';
-        return `
-          <div class="gr-card overflow-hidden flex flex-col justify-between">
-            <div>
-              <div class="h-44 bg-[var(--bg-soft)] relative flex items-center justify-center overflow-hidden">
-                ${item.image_url
-                  ? `<img src="${esc(item.image_url)}" alt="${esc(item.name)}" class="w-full h-full object-cover" />`
-                  : `<div class="text-center text-[var(--text-muted)] opacity-50"><i data-lucide="utensils" class="w-10 h-10 mx-auto"></i><div class="text-[10px] font-bold mt-1">Galery Rasa</div></div>`
-                }
-                <div class="absolute top-3 left-3 flex items-center gap-1.5">
-                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-espresso/85 text-[#F8E7BD]">${esc(item.category)}</span>
-                  ${!item.is_available ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-600 text-white">Habis</span>` : ''}
-                  ${isInternal() && !item.is_published ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-600 text-white">Draft</span>` : ''}
-                </div>
-              </div>
-              <div class="p-4 space-y-1.5">
-                <div class="flex items-start justify-between gap-2">
-                  <h4 class="font-extrabold text-base leading-snug">${esc(item.name)}</h4>
-                  <div class="font-extrabold text-sm text-goldDark dark:text-gold shrink-0">${fmtRp(item.selling_price)}</div>
-                </div>
-                <p class="text-xs text-[var(--text-muted)] line-clamp-2">${esc(item.description || 'Camilan pilihan terbaik dari Galery Rasa.')}</p>
-              </div>
-            </div>
-            <div class="p-4 pt-0 flex items-center gap-2">
-              ${waClean && item.is_available
-                ? `<a href="${waHref}" target="_blank" rel="noopener" class="flex-1 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5"><i data-lucide="message-circle" class="w-4 h-4"></i> Pesan via WA</a>`
-                : `<button type="button" disabled class="flex-1 py-2.5 px-3 rounded-xl bg-[var(--bg-soft)] text-[var(--text-muted)] font-bold text-xs">${item.is_available ? 'WA Belum Diatur' : 'Stok Sedang Habis'}</button>`
-              }
-              ${isInternal() ? `
-                <button type="button" onclick="openCatalogModal('${item.id}')" class="p-2.5 rounded-xl bg-[var(--bg-soft)] border border-[var(--border-soft)]"><i data-lucide="pencil" class="w-4 h-4"></i></button>
-              ` : ''}
-            </div>
-          </div>
-        `;
-      }).join('');
-      lucide.createIcons();
-    }
-
-    function openCatalogModal(editId = null, fromRecipeId = null) {
-      const item = editId ? state.catalogItems.find((c) => c.id === editId) : null;
-      const recipe = fromRecipeId ? state.hppRecipes.find((r) => r.id === fromRecipeId) : null;
-
-      openModal(
-        item ? 'Edit Menu Katalog' : 'Tambah Menu Katalog',
-        'Tampil di halaman publik Viewers jika status Publikasikan aktif',
-        `
-        <form onsubmit="saveCatalogItem(event, '${editId || ''}', '${fromRecipeId || item?.recipe_id || ''}')" class="space-y-4">
-          <div class="grid grid-cols-2 gap-3">
-            <div class="col-span-2">
-              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Nama Menu</label>
-              <input id="cat-name" type="text" required value="${esc(item?.name || recipe?.product_name || '')}" class="gr-input" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Kategori</label>
-              <input id="cat-category" type="text" required value="${esc(item?.category || 'Snack')}" class="gr-input" placeholder="Snack / Minuman / Paket" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Harga Jual (Rp)</label>
-              <input id="cat-price" type="number" min="0" step="any" required value="${item?.selling_price ?? recipe?.recommended_price ?? 0}" class="gr-input" />
-            </div>
-            <div class="col-span-2">
-              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Deskripsi Singkat</label>
-              <textarea id="cat-desc" rows="2" class="gr-input" placeholder="Rasa, berat bersih, varian...">${esc(item?.description || '')}</textarea>
-            </div>
-            <div class="col-span-2">
-              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Upload Foto Menu (Opsional • Bucket catalog-images)</label>
-              <input id="cat-image-file" type="file" accept="image/*" class="gr-input !py-2 text-xs" />
-            </div>
-          </div>
-
-          <div class="flex flex-wrap gap-4 text-xs font-semibold">
-            <label class="flex items-center gap-2 cursor-pointer">
-              <input id="cat-available" type="checkbox" ${(item ? item.is_available : true) ? 'checked' : ''} />
-              <span>Stok Tersedia</span>
-            </label>
-            <label class="flex items-center gap-2 cursor-pointer">
-              <input id="cat-published" type="checkbox" ${(item ? item.is_published : true) ? 'checked' : ''} />
-              <span>Publikasikan ke Viewers</span>
-            </label>
-          </div>
-
-          <div class="flex items-center gap-2">
-            ${item ? `<button type="button" onclick="deleteCatalogItem('${item.id}')" class="px-4 py-3 rounded-xl bg-rose-500/15 text-rose-700 dark:text-rose-300 font-bold text-xs">Hapus</button>` : ''}
-            <button id="btn-save-cat" type="submit" class="gr-btn-gold flex-1 py-3 text-xs">Simpan Menu Katalog</button>
-          </div>
-        </form>
-        `
-      );
-    }
-
-    async function saveCatalogItem(e, editId, recipeId) {
-      e.preventDefault();
-      markLocalWrite();
-      const btn = document.getElementById('btn-save-cat');
-      btn.disabled = true;
-      btn.textContent = 'Menyimpan...';
-
-      try {
-        const existing = editId ? state.catalogItems.find((c) => c.id === editId) : null;
-        let imageUrl = existing?.image_url || '';
-
-        const fileInput = document.getElementById('cat-image-file');
-        if (fileInput.files && fileInput.files[0]) {
-          const f = fileInput.files[0];
-          const ext = f.name.split('.').pop() || 'jpg';
-          const path = `menu_${Date.now()}.${ext}`;
-          const { error: upErr } = await supabaseClient.storage.from('catalog-images').upload(path, f, { upsert: true });
-          if (upErr) throw upErr;
-          const { data: pubData } = supabaseClient.storage.from('catalog-images').getPublicUrl(path);
-          imageUrl = pubData.publicUrl;
-        }
-
-        const payload = {
-          recipe_id: recipeId || null,
-          name: document.getElementById('cat-name').value.trim(),
-          category: document.getElementById('cat-category').value.trim() || 'Snack',
-          description: document.getElementById('cat-desc').value.trim(),
-          selling_price: Number(document.getElementById('cat-price').value) || 0,
-          image_url: imageUrl,
-          is_available: document.getElementById('cat-available').checked,
-          is_published: document.getElementById('cat-published').checked
-        };
-
-        const res = editId
-          ? await supabaseClient.from('catalog_items').update(payload).eq('id', editId)
-          : await supabaseClient.from('catalog_items').insert(payload);
-
-        if (res.error) throw res.error;
-        closeModal();
-        showToast('Menu katalog tersimpan!', 'success');
-        await syncAllData(false);
-        navigateTo('katalog');
-      } catch (err) {
-        showToast('Gagal menyimpan menu: ' + err.message, 'error');
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Simpan Menu Katalog';
-      }
-    }
-
-    function deleteCatalogItem(id) {
-      openConfirmModal(
-        'Hapus Menu Katalog',
-        'Hapus menu ini dari katalog Galery Rasa?',
-        async () => {
-          markLocalWrite();
-          const { error } = await supabaseClient.from('catalog_items').delete().eq('id', id);
-          if (error) return showToast('Gagal menghapus menu: ' + error.message, 'error');
-          showToast('Menu dihapus.', 'info');
-          await syncAllData(false);
-        }
-      );
-    }
-
-    function copyCatalogLink() {
-      const base = window.location.origin + window.location.pathname;
-      const url = base + '?mode=katalog';
-      copyTextSafe(url, 'Link Katalog Publik disalin!');
-    }
-
-    // =========================================================================
-    // RENDER & ACTIONS: BRANDING & COPYWRITING
-    // =========================================================================
-    function renderBranding() {
-      if (state.brandKit) {
-        document.getElementById('bk-tagline').value = state.brandKit.tagline || '';
-        document.getElementById('bk-positioning').value = state.brandKit.positioning || '';
-        document.getElementById('bk-tone').value = state.brandKit.tone_of_voice || '';
-        document.getElementById('bk-target').value = state.brandKit.target_market || '';
-      }
-
-      document.getElementById('copywriting-count').textContent = state.copywritings.length;
-      const list = document.getElementById('copywriting-list');
-      if (!state.copywritings.length) {
-        list.innerHTML = `<div class="gr-card p-8 text-center text-xs text-[var(--text-muted)]">Belum ada bank copywriting. Klik <b>+ Konten Baru</b> untuk menyimpan caption &amp; skrip promosi.</div>`;
-        return;
-      }
-
-      list.innerHTML = state.copywritings.map((cw) => `
-        <div class="gr-card p-4 space-y-2.5">
-          <div class="flex items-start justify-between gap-2">
-            <div>
-              <div class="font-extrabold text-sm">${esc(cw.title)}</div>
-              <div class="flex items-center gap-1.5 mt-1">
-                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-gold/20 text-goldDark dark:text-gold">${esc(cw.category)}</span>
-                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--bg-soft)] text-[var(--text-muted)]">${esc(cw.platform)}</span>
-              </div>
-            </div>
-            <div class="flex items-center gap-1">
-              <button type="button" onclick="copyCopywriting('${cw.id}')" class="px-2.5 py-1.5 rounded-lg gr-btn-primary text-[11px]">Salin</button>
-              <button type="button" onclick="deleteCopywriting('${cw.id}')" class="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
-            </div>
-          </div>
-          <p class="text-xs whitespace-pre-line text-[var(--text-muted)] bg-[var(--bg-soft)] p-3 rounded-xl">${esc(cw.content)}</p>
-        </div>
-      `).join('');
-      lucide.createIcons();
-    }
-
-    async function saveBrandKit(e) {
-      e.preventDefault();
-      markLocalWrite();
-      const payload = {
-        id: 1,
-        tagline: document.getElementById('bk-tagline').value.trim(),
-        positioning: document.getElementById('bk-positioning').value.trim(),
-        tone_of_voice: document.getElementById('bk-tone').value.trim(),
-        target_market: document.getElementById('bk-target').value.trim()
-      };
-      const { error } = await supabaseClient.from('brand_kit').upsert(payload);
-      if (error) return showToast('Gagal menyimpan Brand Kit: ' + error.message, 'error');
-      showToast('Panduan Brand Kit tersimpan ke cloud!', 'success');
-      await syncAllData(false);
-    }
-
-    function openCopywritingModal() {
-      openModal(
-        'Tambah Bank Copywriting',
-        'Simpan caption IG, TikTok, atau broadcast WhatsApp',
-        `
-        <form onsubmit="saveCopywriting(event)" class="space-y-4">
-          <div>
-            <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Judul Konten</label>
-            <input id="cw-title" type="text" required class="gr-input" placeholder="Contoh: Promo Jumat Berkah" />
-          </div>
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Kategori</label>
-              <input id="cw-cat" type="text" value="Promo" class="gr-input" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Platform</label>
-              <select id="cw-plat" class="gr-input">
-                <option>WhatsApp</option>
-                <option>Instagram</option>
-                <option>TikTok</option>
-                <option>Shopee / GoFood</option>
-              </select>
-            </div>
-          </div>
-          <div>
-            <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Isi Teks / Caption</label>
-            <textarea id="cw-content" rows="5" required class="gr-input" placeholder="Tulis copywriting di sini..."></textarea>
-          </div>
-          <button type="submit" class="gr-btn-gold w-full py-3 text-xs">Simpan Konten</button>
-        </form>
-        `
-      );
-    }
-
-    async function saveCopywriting(e) {
-      e.preventDefault();
-      markLocalWrite();
-      const { error } = await supabaseClient.from('copywritings').insert({
-        title: document.getElementById('cw-title').value.trim(),
-        category: document.getElementById('cw-cat').value.trim() || 'Promo',
-        platform: document.getElementById('cw-plat').value,
-        content: document.getElementById('cw-content').value.trim()
-      });
-      if (error) return showToast('Gagal menyimpan konten: ' + error.message, 'error');
-      closeModal();
-      showToast('Copywriting tersimpan!', 'success');
-      await syncAllData(false);
-    }
-
-    function deleteCopywriting(id) {
-      openConfirmModal(
-        'Hapus Copywriting',
-        'Hapus konten copywriting ini dari bank promosi?',
-        async () => {
-          markLocalWrite();
-          const { error } = await supabaseClient.from('copywritings').delete().eq('id', id);
-          if (error) return showToast('Gagal menghapus: ' + error.message, 'error');
-          showToast('Konten dihapus.', 'info');
-          await syncAllData(false);
-        }
-      );
-    }
-
-    function copyCopywriting(id) {
-      const cw = state.copywritings.find((c) => c.id === id);
-      if (!cw) return;
-      copyTextSafe(cw.content, 'Teks copywriting disalin!');
-    }
-
-    // =========================================================================
-    // VIEWER ACCESS REQUEST & SETTINGS MODAL
-    // =========================================================================
-    function openAccessRequestModal() {
-      if (!supabaseClient) return openSupabaseSetupModal();
-      openModal(
-        'Minta Akses Internal',
-        'Kirim permintaan akses ke Owner Galery Rasa',
-        `
-        <form onsubmit="submitAccessRequest(event)" class="space-y-4">
-          <div>
-            <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Nama Lengkap</label>
-            <input id="req-name" type="text" required class="gr-input" placeholder="Nama kamu" />
-          </div>
-          <div>
-            <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Email / WhatsApp</label>
-            <input id="req-contact" type="text" required class="gr-input" placeholder="08xxxx / email@gmail.com" />
-          </div>
-          <div>
-            <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Keperluan</label>
-            <textarea id="req-reason" rows="2" class="gr-input" placeholder="Contoh: Admin kasir / Developer"></textarea>
-          </div>
-          <button type="submit" class="gr-btn-gold w-full py-3 text-xs">Kirim Permintaan</button>
-        </form>
-        `
-      );
-    }
-
-    async function submitAccessRequest(e) {
-      e.preventDefault();
-      markLocalWrite();
-      const { error } = await supabaseClient.from('access_requests').insert({
-        requester_name: document.getElementById('req-name').value.trim(),
-        contact: document.getElementById('req-contact').value.trim(),
-        reason: document.getElementById('req-reason').value.trim(),
-        status: 'pending'
-      });
-      if (error) return showToast('Gagal mengirim permintaan: ' + error.message, 'error');
-      closeModal();
-      showToast('Teks copywriting disalin!');
-    }
-
     function openSupabaseSetupModal() {
       const cfg = getSupabaseConfig();
       openModal(
@@ -3446,7 +2207,7 @@
             <form onsubmit="saveLocalOwnerPin(event)" class="space-y-2.5 pb-4 border-b border-[var(--border-soft)]">
               <div class="font-extrabold text-xs uppercase tracking-wider text-goldDark dark:text-gold">Keamanan PIN 6 Digit Akun Ini</div>
               <div class="flex items-center gap-2">
-                <input id="set-owner-pin" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required value="${esc((state.profile?.pin_code || '').replace(/\\D/g, '').length === 6 ? state.profile.pin_code : currentPin)}" class="gr-input font-mono tracking-widest text-center font-bold" placeholder="6 digit angka" />
+                <input id="set-owner-pin" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required value="${esc((state.profile?.pin_code || '').replace(/\D/g, '').length === 6 ? state.profile.pin_code : currentPin)}" class="gr-input font-mono tracking-widest text-center font-bold" placeholder="6 digit angka" />
                 <button type="submit" class="gr-btn-primary px-4 py-2.5 text-xs shrink-0">Ubah PIN</button>
               </div>
               <p class="text-[11px] text-[var(--text-muted)]">PIN berlaku untuk profil <b>${esc(state.profile?.full_name || state.role.toUpperCase())}</b> di semua perangkat.</p>
@@ -3527,6 +2288,1157 @@
       showToast(`Permintaan ditandai ${status}.`, 'success');
       await syncAllData(false);
       openSettingsModal('akses');
+    }
+
+    // =========================================================================
+    // DATA SYNC ENGINE (SUPABASE CLOUD <-> LOCAL STATE)
+    // =========================================================================
+    async function syncAllData(showNotify = false, silent = false) {
+      if (!supabaseClient || isSyncing) return;
+      isSyncing = true;
+      const syncBtn = document.getElementById('btn-sync-now');
+      const syncIcon = document.getElementById('sync-icon-wrap');
+      if (syncBtn && !silent) syncBtn.disabled = true;
+      if (syncIcon && !silent) syncIcon.classList.add('animate-spin');
+
+      try {
+        // 1. Public Business Info & Catalog (Akses Publik & Internal)
+        const [bizRes, catRes] = await Promise.all([
+          supabaseClient.from('public_business_info').select('*').limit(1).maybeSingle(),
+          supabaseClient.from('catalog_items').select('*').order('created_at', { ascending: false })
+        ]);
+
+        if (bizRes.data) {
+          state.businessInfo = {
+            business_name: bizRes.data.business_name || 'Galery Rasa',
+            whatsapp_number: bizRes.data.whatsapp_number || '',
+            default_margin_pct: bizRes.data.default_margin_pct ?? 35
+          };
+        }
+        state.catalogItems = catRes.data || [];
+
+        // 2. Internal Data (Hanya Owner & Developer)
+        if (isInternal()) {
+          const [
+            settingsRes,
+            walletsRes,
+            txRes,
+            invRes,
+            soRes,
+            purRes,
+            hppRes,
+            bkRes,
+            cwRes,
+            reqRes,
+            rolesRes
+          ] = await Promise.all([
+            supabaseClient.from('app_settings').select('*').eq('id', 1).maybeSingle(),
+            supabaseClient.from('wallets').select('*').order('created_at', { ascending: true }),
+            supabaseClient.from('wallet_transactions').select('*, wallets(name)').order('created_at', { ascending: false }).limit(60),
+            supabaseClient.from('inventory_items').select('*').order('name', { ascending: true }),
+            supabaseClient.from('stock_opnames').select('*, inventory_items(name, unit)').order('created_at', { ascending: false }).limit(40),
+            supabaseClient.from('purchases').select('*, wallets(name), purchase_items(*, inventory_items(name, unit))').order('created_at', { ascending: false }).limit(40),
+            supabaseClient.from('hpp_recipes').select('*, hpp_ingredients(*, inventory_items(name, unit, last_buy_price))').order('created_at', { ascending: false }),
+            supabaseClient.from('brand_kit').select('*').eq('id', 1).maybeSingle(),
+            supabaseClient.from('copywritings').select('*').order('created_at', { ascending: false }),
+            supabaseClient.from('access_requests').select('*').order('created_at', { ascending: false }),
+            supabaseClient.from('user_roles').select('*').order('role', { ascending: true })
+          ]);
+
+          if (settingsRes.data) {
+            state.businessInfo = { ...state.businessInfo, ...settingsRes.data };
+          }
+          state.wallets = walletsRes.data || [];
+          state.transactions = txRes.data || [];
+          state.inventory = invRes.data || [];
+          state.stockOpnames = soRes.data || [];
+          state.purchases = purRes.data || [];
+          state.hppRecipes = hppRes.data || [];
+          state.brandKit = bkRes.data || null;
+          state.copywritings = cwRes.data || [];
+          state.accessRequests = reqRes.data || [];
+          state.userRoles = rolesRes.data || [];
+        }
+
+        renderAllViews();
+        if (showNotify) showToast('Data berhasil disinkronkan dengan cloud!', 'success');
+      } catch (err) {
+        console.error('Sync error:', err);
+        if (showNotify) showToast('Gagal menyinkronkan data: ' + (err.message || 'Cek koneksi'), 'error');
+      } finally {
+        isSyncing = false;
+        if (syncBtn) syncBtn.disabled = false;
+        if (syncIcon) syncIcon.classList.remove('animate-spin');
+      }
+    }
+
+    function renderAllViews() {
+      renderDashboard();
+      renderInventory();
+      renderStockOpnames();
+      renderPurchases();
+      renderHppRecipes();
+      renderCatalog();
+      renderBranding();
+      lucide.createIcons();
+    }
+
+    // =========================================================================
+    // RENDER & ACTIONS: BERANDA & SALDO MULTI-WALLET
+    // =========================================================================
+    function renderDashboard() {
+      const totalSaldo = state.wallets.reduce((sum, w) => sum + (Number(w.balance) || 0), 0);
+      const now = new Date();
+      const curMonth = now.getMonth();
+      const curYear = now.getFullYear();
+
+      let incomeMonth = 0;
+      let expenseMonth = 0;
+      state.transactions.forEach((tx) => {
+        const d = new Date(tx.created_at);
+        if (d.getMonth() === curMonth && d.getFullYear() === curYear) {
+          if (tx.type === 'in') incomeMonth += Number(tx.amount) || 0;
+          if (tx.type === 'out') expenseMonth += Number(tx.amount) || 0;
+        }
+      });
+
+      const lowStockCount = state.inventory.filter((item) => (Number(item.current_stock) || 0) <= (Number(item.min_stock) || 0)).length;
+      const activeCatalogCount = state.catalogItems.filter((c) => c.is_available !== false).length;
+      const pendingReqs = state.accessRequests.filter((r) => r.status === 'pending').length;
+
+      document.getElementById('kpi-total-saldo').textContent = fmtRp(totalSaldo);
+      document.getElementById('kpi-wallet-count').textContent = `${state.wallets.length} dompet aktif`;
+      document.getElementById('kpi-total-income').textContent = fmtRp(incomeMonth);
+      document.getElementById('kpi-total-expense').textContent = fmtRp(expenseMonth);
+      document.getElementById('kpi-low-stock').textContent = `${lowStockCount} Item`;
+      document.getElementById('kpi-catalog-count').textContent = `${activeCatalogCount} menu katalog aktif`;
+
+      const sideBal = document.getElementById('sidebar-total-balance');
+      const sideSum = document.getElementById('sidebar-wallet-summary');
+      if (sideBal) sideBal.textContent = fmtRp(totalSaldo);
+      if (sideSum) {
+        sideSum.textContent = state.wallets.length
+          ? state.wallets.map((w) => w.name).join(' • ')
+          : 'Belum ada dompet';
+      }
+
+      const mobReq = document.getElementById('mobile-pending-req-label');
+      if (mobReq) mobReq.textContent = `${pendingReqs} menunggu persetujuan`;
+
+      // Render Wallets List
+      const walletsEl = document.getElementById('wallets-list');
+      if (walletsEl) {
+        if (!state.wallets.length) {
+          walletsEl.innerHTML = `<div class="p-4 rounded-2xl bg-[var(--bg-soft)] text-center text-xs text-[var(--text-muted)]">Belum ada dompet. Klik <b>+ Dompet</b> untuk menambahkan kas Tunai, Bank, atau E-Wallet.</div>`;
+        } else {
+          walletsEl.innerHTML = state.wallets.map((w) => `
+            <div class="p-3.5 rounded-2xl bg-[var(--bg-soft)] border border-[var(--border-soft)] flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="font-extrabold text-sm truncate">${esc(w.name)}</span>
+                  <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-gold/20 text-goldDark dark:text-gold">${esc(w.type || 'Tunai')}</span>
+                </div>
+                <div class="text-base font-extrabold mt-1">${fmtRp(w.balance)}</div>
+              </div>
+              <button type="button" onclick="deleteWallet('${w.id}', '${esc(w.name)}')" class="p-2 rounded-xl text-rose-600 hover:bg-rose-500/10" title="Hapus Dompet">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+          `).join('');
+        }
+      }
+
+      // Render Transactions List
+      const txEl = document.getElementById('transactions-list');
+      if (txEl) {
+        if (!state.transactions.length) {
+          txEl.innerHTML = `<div class="p-4 rounded-2xl bg-[var(--bg-soft)] text-center text-xs text-[var(--text-muted)]">Belum ada riwayat mutasi kas.</div>`;
+        } else {
+          txEl.innerHTML = state.transactions.map((tx) => {
+            const isIn = tx.type === 'in';
+            const walletName = tx.wallets?.name || 'Dompet';
+            return `
+              <div class="p-3.5 rounded-2xl bg-[var(--bg-soft)] border border-[var(--border-soft)] flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-9 h-9 rounded-xl ${isIn ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400' : 'bg-rose-500/15 text-rose-700 dark:text-rose-400'} flex items-center justify-center shrink-0">
+                    <i data-lucide="${isIn ? 'arrow-down-left' : 'arrow-up-right'}" class="w-4 h-4"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="font-bold text-xs sm:text-sm truncate">${esc(tx.description || tx.category || (isIn ? 'Pemasukan' : 'Pengeluaran'))}</div>
+                    <div class="text-[11px] text-[var(--text-muted)] truncate">${esc(walletName)} • ${fmtDate(tx.created_at)}</div>
+                  </div>
+                </div>
+                <div class="font-extrabold text-xs sm:text-sm shrink-0 ${isIn ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}">
+                  ${isIn ? '+' : '-'}${fmtRp(tx.amount)}
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+    }
+
+    function openWalletModal() {
+      openModal(
+        'Tambah Dompet Bisnis',
+        'Pisahkan kas tunai, rekening bank, dan saldo QRIS/E-Wallet',
+        `
+        <form onsubmit="saveWallet(event)" class="space-y-4">
+          <div>
+            <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Nama Dompet</label>
+            <input id="wal-name" type="text" required class="gr-input" placeholder="Contoh: Kas Tunai Laci / BCA Bisnis / QRIS" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Jenis</label>
+              <select id="wal-type" class="gr-input">
+                <option value="Tunai">Tunai</option>
+                <option value="Bank">Bank</option>
+                <option value="E-Wallet">E-Wallet / QRIS</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Saldo Awal (Rp)</label>
+              <input id="wal-balance" type="number" min="0" step="any" value="0" required class="gr-input" />
+            </div>
+          </div>
+          <button type="submit" class="gr-btn-gold w-full py-3 text-xs">Simpan Dompet</button>
+        </form>
+        `
+      );
+    }
+
+    async function saveWallet(e) {
+      e.preventDefault();
+      markLocalWrite();
+      const payload = {
+        name: document.getElementById('wal-name').value.trim(),
+        type: document.getElementById('wal-type').value,
+        balance: Number(document.getElementById('wal-balance').value) || 0
+      };
+      const { error } = await supabaseClient.from('wallets').insert(payload);
+      if (error) return showToast('Gagal menambah dompet: ' + error.message, 'error');
+      closeModal();
+      showToast('Dompet baru berhasil ditambahkan!', 'success');
+      await syncAllData(false);
+    }
+
+    function deleteWallet(id, name) {
+      openConfirmModal('Hapus Dompet', `Hapus dompet "${name}"? Riwayat mutasi terkait mungkin ikut terpengaruh.`, async () => {
+        markLocalWrite();
+        const { error } = await supabaseClient.from('wallets').delete().eq('id', id);
+        if (error) return showToast('Gagal menghapus dompet: ' + error.message, 'error');
+        showToast('Dompet dihapus.', 'info');
+        await syncAllData(false);
+      });
+    }
+
+    function openTxModal() {
+      if (!state.wallets.length) {
+        showToast('Buat minimal 1 dompet terlebih dahulu.', 'info');
+        return openWalletModal();
+      }
+      const walletOpts = state.wallets.map((w) => `<option value="${w.id}">${esc(w.name)} (${fmtRp(w.balance)})</option>`).join('');
+      openModal(
+        'Catat Mutasi Kas',
+        'Pemasukan penjualan harian, suntik modal, atau pengeluaran operasional',
+        `
+        <form onsubmit="saveTransaction(event)" class="space-y-4">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Jenis Mutasi</label>
+              <select id="tx-type" class="gr-input">
+                <option value="in">Pemasukan (+)</option>
+                <option value="out">Pengeluaran (-)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Dompet</label>
+              <select id="tx-wallet" class="gr-input">${walletOpts}</select>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Nominal (Rp)</label>
+              <input id="tx-amount" type="number" min="1" step="any" required class="gr-input" placeholder="50000" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Kategori</label>
+              <input id="tx-cat" type="text" class="gr-input" value="Penjualan Harian" placeholder="Penjualan / Modal / Operasional" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Keterangan</label>
+            <input id="tx-desc" type="text" required class="gr-input" placeholder="Contoh: Rekap penjualan shift sore" />
+          </div>
+          <button type="submit" class="gr-btn-primary w-full py-3 text-xs">Simpan Mutasi Kas</button>
+        </form>
+        `
+      );
+    }
+
+    async function saveTransaction(e) {
+      e.preventDefault();
+      markLocalWrite();
+      const payload = {
+        wallet_id: document.getElementById('tx-wallet').value,
+        type: document.getElementById('tx-type').value,
+        amount: Number(document.getElementById('tx-amount').value) || 0,
+        category: document.getElementById('tx-cat').value.trim() || 'Umum',
+        description: document.getElementById('tx-desc').value.trim()
+      };
+      const { error } = await supabaseClient.from('wallet_transactions').insert(payload);
+      if (error) return showToast('Gagal mencatat mutasi: ' + error.message, 'error');
+      closeModal();
+      showToast('Mutasi kas berhasil dicatat!', 'success');
+      await syncAllData(false);
+    }
+
+    // =========================================================================
+    // RENDER & ACTIONS: STOCK OPNAME (S.O)
+    // =========================================================================
+    function renderInventory() {
+      const countEl = document.getElementById('inventory-count');
+      if (countEl) countEl.textContent = state.inventory.length;
+
+      const listEl = document.getElementById('inventory-list');
+      if (!listEl) return;
+
+      const q = (document.getElementById('so-search-input')?.value || '').toLowerCase().trim();
+      const filtered = state.inventory.filter((it) =>
+        (it.name || '').toLowerCase().includes(q) || (it.category || '').toLowerCase().includes(q)
+      );
+
+      if (!filtered.length) {
+        listEl.innerHTML = `<div class="p-4 rounded-2xl bg-[var(--bg-soft)] text-center text-xs text-[var(--text-muted)]">Belum ada data bahan baku. Klik <b>+ Bahan Baru</b> untuk menambahkan.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map((item) => {
+        const cur = Number(item.current_stock) || 0;
+        const min = Number(item.min_stock) || 0;
+        const isLow = cur <= min;
+        return `
+          <div class="p-3.5 rounded-2xl bg-[var(--bg-soft)] border ${isLow ? 'border-amber-500/50' : 'border-[var(--border-soft)]'} flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="font-extrabold text-sm truncate">${esc(item.name)}</span>
+                <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${isLow ? 'bg-amber-500/20 text-amber-800 dark:text-amber-300' : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'}">
+                  ${cur <= 0 ? 'Habis' : (isLow ? 'Menipis' : 'Aman')}
+                </span>
+              </div>
+              <div class="text-xs text-[var(--text-muted)] mt-1">
+                Stok: <b class="text-[var(--text-main)]">${fmtNum(cur)} ${esc(item.unit || 'pcs')}</b> • Min: ${fmtNum(min)} • Harga Terakhir: ${fmtRp(item.last_buy_price)}
+              </div>
+            </div>
+            <button type="button" onclick="deleteInventoryItem('${item.id}', '${esc(item.name)}')" class="p-2 rounded-xl text-rose-600 hover:bg-rose-500/10 shrink-0" title="Hapus Bahan">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function renderStockOpnames() {
+      const listEl = document.getElementById('so-history-list');
+      if (!listEl) return;
+
+      if (!state.stockOpnames.length) {
+        listEl.innerHTML = `<div class="p-4 rounded-2xl bg-[var(--bg-soft)] text-center text-xs text-[var(--text-muted)]">Belum ada riwayat pengecekan S.O.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = state.stockOpnames.map((so) => {
+        const diff = Number(so.difference) || 0;
+        const itemName = so.inventory_items?.name || 'Bahan';
+        const unit = so.inventory_items?.unit || '';
+        return `
+          <div class="p-3.5 rounded-2xl bg-[var(--bg-soft)] border border-[var(--border-soft)] text-xs space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <b class="text-sm">${esc(itemName)}</b>
+              <span class="font-bold px-2 py-0.5 rounded-full ${diff < 0 ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300' : (diff > 0 ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-gold/20 text-goldDark dark:text-gold')}">
+                Selisih: ${diff > 0 ? '+' : ''}${fmtNum(diff)} ${esc(unit)}
+              </span>
+            </div>
+            <div class="text-[var(--text-muted)]">
+              Sistem: ${fmtNum(so.system_stock)} → Fisik: <b>${fmtNum(so.actual_stock)} ${esc(unit)}</b>
+            </div>
+            <div class="text-[11px] text-[var(--text-muted)]">${esc(so.notes || '-')} • ${fmtDate(so.created_at)}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openInventoryModal() {
+      openModal(
+        'Tambah Bahan Baru (S.O)',
+        'Master bahan baku, bumbu, dan kemasan Galery Rasa',
+        `
+        <form onsubmit="saveInventoryItem(event)" class="space-y-4">
+          <div>
+            <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Nama Bahan / Kemasan</label>
+            <input id="inv-name" type="text" required class="gr-input" placeholder="Contoh: Tepung Terigu / Standing Pouch 14x22" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Satuan</label>
+              <input id="inv-unit" type="text" required value="gram" class="gr-input" placeholder="gram / ml / pcs / pack" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Kategori</label>
+              <input id="inv-cat" type="text" value="Bahan Baku" class="gr-input" placeholder="Bahan Baku / Kemasan" />
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-2.5">
+            <div>
+              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Stok Awal</label>
+              <input id="inv-stock" type="number" min="0" step="any" value="0" required class="gr-input" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Batas Min.</label>
+              <input id="inv-min" type="number" min="0" step="any" value="5" required class="gr-input" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Harga/Satuan</label>
+              <input id="inv-price" type="number" min="0" step="any" value="0" required class="gr-input" />
+            </div>
+          </div>
+          <button type="submit" class="gr-btn-primary w-full py-3 text-xs">Simpan Bahan</button>
+        </form>
+        `
+      );
+    }
+
+    async function saveInventoryItem(e) {
+      e.preventDefault();
+      markLocalWrite();
+      const payload = {
+        name: document.getElementById('inv-name').value.trim(),
+        unit: document.getElementById('inv-unit').value.trim() || 'pcs',
+        category: document.getElementById('inv-cat').value.trim() || 'Bahan Baku',
+        current_stock: Number(document.getElementById('inv-stock').value) || 0,
+        min_stock: Number(document.getElementById('inv-min').value) || 0,
+        last_buy_price: Number(document.getElementById('inv-price').value) || 0
+      };
+      const { error } = await supabaseClient.from('inventory_items').insert(payload);
+      if (error) return showToast('Gagal menyimpan bahan: ' + error.message, 'error');
+      closeModal();
+      showToast('Bahan baku baru berhasil disimpan!', 'success');
+      await syncAllData(false);
+    }
+
+    function deleteInventoryItem(id, name) {
+      openConfirmModal('Hapus Bahan', `Hapus "${name}" dari daftar stok bahan?`, async () => {
+        markLocalWrite();
+        const { error } = await supabaseClient.from('inventory_items').delete().eq('id', id);
+        if (error) return showToast('Gagal menghapus bahan: ' + error.message, 'error');
+        showToast('Bahan dihapus.', 'info');
+        await syncAllData(false);
+      });
+    }
+
+    function openStockOpnameModal() {
+      if (!state.inventory.length) {
+        showToast('Tambahkan bahan baku terlebih dahulu sebelum cek S.O.', 'info');
+        return openInventoryModal();
+      }
+      const opts = state.inventory.map((it) => `<option value="${it.id}" data-stock="${it.current_stock}">${esc(it.name)} (Sistem: ${fmtNum(it.current_stock)} ${esc(it.unit)})</option>`).join('');
+      openModal(
+        'Input Cek Stock Opname (S.O)',
+        'Sesuaikan stok sistem dengan hasil hitungan fisik dapur',
+        `
+        <form onsubmit="saveStockOpname(event)" class="space-y-4">
+          <div>
+            <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Pilih Bahan</label>
+            <select id="so-item-id" onchange="prefillSoActual()" class="gr-input">${opts}</select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Stok Fisik Aktual Sekarang</label>
+            <input id="so-actual" type="number" min="0" step="any" required class="gr-input" value="${state.inventory[0]?.current_stock ?? 0}" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Catatan Selisih / Kondisi</label>
+            <input id="so-notes" type="text" class="gr-input" placeholder="Contoh: Cek rutin mingguan / penyusutan" />
+          </div>
+          <button type="submit" class="gr-btn-gold w-full py-3 text-xs">Simpan Hasil S.O</button>
+        </form>
+        `
+      );
+    }
+
+    function prefillSoActual() {
+      const sel = document.getElementById('so-item-id');
+      const opt = sel?.options[sel.selectedIndex];
+      const input = document.getElementById('so-actual');
+      if (opt && input) input.value = opt.dataset.stock || 0;
+    }
+
+    async function saveStockOpname(e) {
+      e.preventDefault();
+      markLocalWrite();
+      const itemId = document.getElementById('so-item-id').value;
+      const item = state.inventory.find((i) => i.id === itemId);
+      const sysStock = Number(item?.current_stock) || 0;
+      const actualStock = Number(document.getElementById('so-actual').value) || 0;
+
+      const { error } = await supabaseClient.from('stock_opnames').insert({
+        inventory_item_id: itemId,
+        system_stock: sysStock,
+        actual_stock: actualStock,
+        difference: actualStock - sysStock,
+        notes: document.getElementById('so-notes').value.trim()
+      });
+      if (error) return showToast('Gagal menyimpan S.O: ' + error.message, 'error');
+
+      await supabaseClient.from('inventory_items').update({ current_stock: actualStock }).eq('id', itemId);
+      closeModal();
+      showToast('Stock Opname tersimpan & stok diperbarui!', 'success');
+      await syncAllData(false);
+    }
+
+    // =========================================================================
+    // RENDER & ACTIONS: BELANJA & NOTA
+    // =========================================================================
+    function renderPurchases() {
+      const listEl = document.getElementById('purchases-list');
+      if (!listEl) return;
+
+      if (!state.purchases.length) {
+        listEl.innerHTML = `<div class="lg:col-span-2 gr-card p-6 text-center text-xs text-[var(--text-muted)]">Belum ada catatan belanja. Klik <b>+ Catat Belanja Baru</b> untuk mencatat nota &amp; menambah stok otomatis.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = state.purchases.map((p) => {
+        const items = p.purchase_items || [];
+        const itemsHtml = items.map((pi) => `
+          <div class="flex items-center justify-between text-xs py-1 border-b border-[var(--border-soft)] last:border-b-0">
+            <span>${esc(pi.item_name || pi.inventory_items?.name || 'Item')} (${fmtNum(pi.qty)} ${esc(pi.unit || pi.inventory_items?.unit || 'pcs')})</span>
+            <b>${fmtRp(pi.subtotal || (Number(pi.qty) * Number(pi.unit_price)))}</b>
+          </div>
+        `).join('');
+
+        return `
+          <div class="gr-card p-4 space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="font-extrabold text-sm">${esc(p.supplier_name || 'Belanja Operasional')}</div>
+                <div class="text-[11px] text-[var(--text-muted)]">${esc(p.wallets?.name || 'Kas')} • ${fmtDate(p.created_at)}</div>
+              </div>
+              <div class="text-right">
+                <div class="font-extrabold text-sm text-rose-700 dark:text-rose-400">${fmtRp(p.total_amount)}</div>
+                <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-gold/20 text-goldDark dark:text-gold">${items.length} item</span>
+              </div>
+            </div>
+            ${itemsHtml ? `<div class="p-3 rounded-xl bg-[var(--bg-soft)]">${itemsHtml}</div>` : ''}
+            ${p.notes ? `<div class="text-xs text-[var(--text-muted)]">Catatan: ${esc(p.notes)}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openPurchaseModal() {
+      if (!state.wallets.length) {
+        showToast('Buat dompet kas terlebih dahulu agar saldo belanja tercatat.', 'info');
+        return openWalletModal();
+      }
+      const walletOpts = state.wallets.map((w) => `<option value="${w.id}">${esc(w.name)} (${fmtRp(w.balance)})</option>`).join('');
+      const invOpts = `<option value="">-- Tidak ditautkan ke stok S.O --</option>` +
+        state.inventory.map((it) => `<option value="${it.id}">${esc(it.name)} (${esc(it.unit)})</option>`).join('');
+
+      openModal(
+        'Catat Belanja & Nota',
+        'Otomatis memotong saldo dompet & menambah stok bahan S.O',
+        `
+        <form onsubmit="savePurchase(event)" class="space-y-4">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Toko / Supplier</label>
+              <input id="pur-supplier" type="text" required class="gr-input" placeholder="Contoh: Pasar / Toko Bahan Kue" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Sumber Dana</label>
+              <select id="pur-wallet" class="gr-input">${walletOpts}</select>
+            </div>
+          </div>
+
+          <div class="p-3.5 rounded-2xl bg-[var(--bg-soft)] border border-[var(--border-soft)] space-y-3">
+            <div class="text-xs font-extrabold uppercase tracking-wider text-goldDark dark:text-gold">Rincian Barang Utama</div>
+            <div>
+              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Tautkan ke Stok Bahan (Opsional)</label>
+              <select id="pur-inv-id" class="gr-input">${invOpts}</select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Nama Barang di Nota</label>
+              <input id="pur-item-name" type="text" required class="gr-input" placeholder="Contoh: Minyak Goreng 2 Liter" />
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Jumlah</label>
+                <input id="pur-qty" type="number" min="0.01" step="any" value="1" required class="gr-input" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Satuan</label>
+                <input id="pur-unit" type="text" value="pcs" required class="gr-input" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Total Harga</label>
+                <input id="pur-total" type="number" min="1" step="any" required class="gr-input" placeholder="35000" />
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Catatan Tambahan</label>
+            <input id="pur-notes" type="text" class="gr-input" placeholder="Opsional" />
+          </div>
+
+          <button type="submit" class="gr-btn-gold w-full py-3 text-xs">Simpan Nota Belanja</button>
+        </form>
+        `
+      );
+    }
+
+    async function savePurchase(e) {
+      e.preventDefault();
+      markLocalWrite();
+      const supplier = document.getElementById('pur-supplier').value.trim();
+      const walletId = document.getElementById('pur-wallet').value;
+      const invId = document.getElementById('pur-inv-id').value || null;
+      const itemName = document.getElementById('pur-item-name').value.trim();
+      const qty = Number(document.getElementById('pur-qty').value) || 1;
+      const unit = document.getElementById('pur-unit').value.trim() || 'pcs';
+      const total = Number(document.getElementById('pur-total').value) || 0;
+      const unitPrice = qty > 0 ? total / qty : total;
+      const notes = document.getElementById('pur-notes').value.trim();
+
+      const { data: purRow, error: purErr } = await supabaseClient
+        .from('purchases')
+        .insert({
+          supplier_name: supplier,
+          wallet_id: walletId,
+          total_amount: total,
+          notes
+        })
+        .select()
+        .single();
+
+      if (purErr) return showToast('Gagal menyimpan belanja: ' + purErr.message, 'error');
+
+      await supabaseClient.from('purchase_items').insert({
+        purchase_id: purRow.id,
+        inventory_item_id: invId,
+        item_name: itemName,
+        qty,
+        unit,
+        unit_price: unitPrice,
+        subtotal: total
+      });
+
+      // Catat mutasi kas keluar
+      await supabaseClient.from('wallet_transactions').insert({
+        wallet_id: walletId,
+        type: 'out',
+        amount: total,
+        category: 'Belanja Bahan',
+        description: `Belanja ${supplier}: ${itemName}`
+      });
+
+      // Update stok & harga beli terakhir jika ditautkan ke inventory
+      if (invId) {
+        const inv = state.inventory.find((i) => i.id === invId);
+        if (inv) {
+          const nextStock = (Number(inv.current_stock) || 0) + qty;
+          await supabaseClient.from('inventory_items').update({
+            current_stock: nextStock,
+            last_buy_price: unitPrice
+          }).eq('id', invId);
+        }
+      }
+
+      closeModal();
+      showToast('Belanja dicatat, saldo & stok diperbarui!', 'success');
+      await syncAllData(false);
+    }
+
+    // =========================================================================
+    // RENDER & ACTIONS: KALKULATOR HPP
+    // =========================================================================
+    function renderHppRecipes() {
+      const listEl = document.getElementById('hpp-list');
+      if (!listEl) return;
+
+      if (!state.hppRecipes.length) {
+        listEl.innerHTML = `<div class="lg:col-span-3 gr-card p-6 text-center text-xs text-[var(--text-muted)]">Belum ada hitungan HPP produk. Klik <b>+ Hitung HPP Baru</b> untuk menghitung modal &amp; harga jual ideal.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = state.hppRecipes.map((r) => {
+        const hppUnit = Number(r.hpp_per_unit) || 0;
+        const sellPrice = Number(r.selling_price) || 0;
+        const profit = sellPrice - hppUnit;
+        const marginPct = sellPrice > 0 ? Math.round((profit / sellPrice) * 100) : 0;
+
+        return `
+          <div class="gr-card p-4 space-y-3 flex flex-col justify-between">
+            <div class="space-y-2">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-gold/20 text-goldDark dark:text-gold">${esc(r.category || 'Snack')}</span>
+                  <h4 class="font-extrabold text-base mt-1">${esc(r.product_name)}</h4>
+                </div>
+                <button type="button" onclick="deleteHppRecipe('${r.id}', '${esc(r.product_name)}')" class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-500/10">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+
+              <div class="p-3 rounded-xl bg-[var(--bg-soft)] space-y-1 text-xs">
+                <div class="flex justify-between"><span>Modal HPP / Porsi:</span><b>${fmtRp(hppUnit)}</b></div>
+                <div class="flex justify-between"><span>Harga Jual:</span><b class="text-goldDark dark:text-gold">${fmtRp(sellPrice)}</b></div>
+                <div class="flex justify-between"><span>Laba Bersih / Porsi:</span><b class="text-emerald-700 dark:text-emerald-400">${fmtRp(profit)} (${marginPct}%)</b></div>
+              </div>
+            </div>
+
+            <button type="button" onclick="syncHppToCatalog('${r.id}')" class="gr-btn-primary w-full py-2.5 text-xs inline-flex items-center justify-center gap-1.5">
+              <i data-lucide="upload-cloud" class="w-3.5 h-3.5"></i> Sinkron ke Katalog Publik
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openHppModal() {
+      const defMargin = state.businessInfo?.default_margin_pct ?? 35;
+      openModal(
+        'Kalkulator HPP Produk',
+        'Hitung total biaya produksi per batch hingga rekomendasi harga jual',
+        `
+        <form onsubmit="saveHppRecipe(event)" class="space-y-4">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Nama Produk</label>
+              <input id="hpp-name" type="text" required class="gr-input" placeholder="Contoh: Keripik Pisang Coklat" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Kategori</label>
+              <input id="hpp-cat" type="text" value="Camilan Manis" class="gr-input" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2.5">
+            <div>
+              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Biaya Bahan</label>
+              <input id="hpp-mat" type="number" min="0" step="any" value="0" oninput="previewHppCalc()" required class="gr-input" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Kemasan</label>
+              <input id="hpp-pack" type="number" min="0" step="any" value="0" oninput="previewHppCalc()" required class="gr-input" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Gas/Overhead</label>
+              <input id="hpp-ovh" type="number" min="0" step="any" value="0" oninput="previewHppCalc()" required class="gr-input" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Hasil Jadi (Porsi/Pack)</label>
+              <input id="hpp-yield" type="number" min="1" step="any" value="10" oninput="previewHppCalc()" required class="gr-input" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Target Margin (%)</label>
+              <input id="hpp-margin" type="number" min="0" max="95" step="any" value="${defMargin}" oninput="previewHppCalc()" required class="gr-input" />
+            </div>
+          </div>
+
+          <div class="p-3.5 rounded-2xl bg-[var(--bg-soft)] border border-[var(--border-soft)] flex items-center justify-between text-xs">
+            <div>
+              <div class="text-[var(--text-muted)]">HPP per Pack:</div>
+              <div id="hpp-preview-unit" class="text-base font-extrabold">Rp 0</div>
+            </div>
+            <div class="text-right">
+              <div class="text-[var(--text-muted)]">Rekomendasi Jual:</div>
+              <div id="hpp-preview-sell" class="text-base font-extrabold text-emerald-700 dark:text-emerald-400">Rp 0</div>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Harga Jual Final Ditetapkan (Rp)</label>
+            <input id="hpp-sell-final" type="number" min="0" step="any" required class="gr-input" placeholder="15000" />
+          </div>
+
+          <button type="submit" class="gr-btn-gold w-full py-3 text-xs">Simpan Hitungan HPP</button>
+        </form>
+        `
+      );
+    }
+
+    function previewHppCalc() {
+      const mat = Number(document.getElementById('hpp-mat')?.value) || 0;
+      const pack = Number(document.getElementById('hpp-pack')?.value) || 0;
+      const ovh = Number(document.getElementById('hpp-ovh')?.value) || 0;
+      const yld = Math.max(1, Number(document.getElementById('hpp-yield')?.value) || 1);
+      const margin = Math.min(95, Math.max(0, Number(document.getElementById('hpp-margin')?.value) || 0));
+
+      const unitCost = (mat + pack + ovh) / yld;
+      const recSell = margin < 100 ? unitCost / (1 - margin / 100) : unitCost;
+
+      const unitEl = document.getElementById('hpp-preview-unit');
+      const sellEl = document.getElementById('hpp-preview-sell');
+      const finalEl = document.getElementById('hpp-sell-final');
+      if (unitEl) unitEl.textContent = fmtRp(unitCost);
+      if (sellEl) sellEl.textContent = fmtRp(recSell);
+      if (finalEl && (!finalEl.dataset.touched)) {
+        finalEl.value = Math.ceil(recSell / 500) * 500;
+      }
+    }
+
+    async function saveHppRecipe(e) {
+      e.preventDefault();
+      markLocalWrite();
+      const mat = Number(document.getElementById('hpp-mat').value) || 0;
+      const pack = Number(document.getElementById('hpp-pack').value) || 0;
+      const ovh = Number(document.getElementById('hpp-ovh').value) || 0;
+      const yld = Math.max(1, Number(document.getElementById('hpp-yield').value) || 1);
+      const totalBatch = mat + pack + ovh;
+      const unitCost = totalBatch / yld;
+      const sellPrice = Number(document.getElementById('hpp-sell-final').value) || 0;
+
+      const { error } = await supabaseClient.from('hpp_recipes').insert({
+        product_name: document.getElementById('hpp-name').value.trim(),
+        category: document.getElementById('hpp-cat').value.trim() || 'Snack',
+        batch_yield: yld,
+        packaging_cost: pack,
+        overhead_cost: ovh,
+        total_batch_cost: totalBatch,
+        hpp_per_unit: unitCost,
+        selling_price: sellPrice
+      });
+
+      if (error) return showToast('Gagal menyimpan HPP: ' + error.message, 'error');
+      closeModal();
+      showToast('Kalkulasi HPP berhasil disimpan!', 'success');
+      await syncAllData(false);
+    }
+
+    function deleteHppRecipe(id, name) {
+      openConfirmModal('Hapus Data HPP', `Hapus kalkulasi HPP untuk "${name}"?`, async () => {
+        markLocalWrite();
+        const { error } = await supabaseClient.from('hpp_recipes').delete().eq('id', id);
+        if (error) return showToast('Gagal menghapus HPP: ' + error.message, 'error');
+        showToast('Data HPP dihapus.', 'info');
+        await syncAllData(false);
+      });
+    }
+
+    async function syncHppToCatalog(hppId) {
+      const rec = state.hppRecipes.find((r) => r.id === hppId);
+      if (!rec) return;
+      markLocalWrite();
+
+      const existing = state.catalogItems.find((c) => (c.name || '').toLowerCase() === (rec.product_name || '').toLowerCase());
+      if (existing) {
+        const { error } = await supabaseClient.from('catalog_items').update({
+          price: rec.selling_price,
+          category: rec.category || existing.category
+        }).eq('id', existing.id);
+        if (error) return showToast('Gagal sinkron ke katalog: ' + error.message, 'error');
+      } else {
+        const { error } = await supabaseClient.from('catalog_items').insert({
+          name: rec.product_name,
+          category: rec.category || 'Snack',
+          price: rec.selling_price,
+          description: 'Camilan renyah homemade khas Galery Rasa.',
+          is_available: true
+        });
+        if (error) return showToast('Gagal menambah ke katalog: ' + error.message, 'error');
+      }
+      showToast(`"${rec.product_name}" berhasil disinkronkan ke Katalog Publik!`, 'success');
+      await syncAllData(false);
+    }
+
+    // =========================================================================
+    // RENDER & ACTIONS: KATALOG MENU PUBLIK (WHATSAPP)
+    // =========================================================================
+    function renderCatalog() {
+      const waBanner = document.getElementById('catalog-wa-status');
+      const waNum = cleanWaNumber(state.businessInfo?.whatsapp_number);
+      if (waBanner) {
+        waBanner.innerHTML = waNum
+          ? `<span class="flex items-center gap-2 font-semibold"><i data-lucide="message-circle" class="w-4 h-4 text-emerald-600"></i> Pemesanan langsung ke WhatsApp <b>${esc(state.businessInfo.business_name)}</b> (+${esc(waNum)})</span>`
+          : `<span class="flex items-center gap-2 text-amber-800 dark:text-amber-300 font-semibold"><i data-lucide="alert-circle" class="w-4 h-4"></i> Nomor WhatsApp Bisnis belum diatur di Pengaturan.</span>`;
+      }
+
+      // Categories
+      const cats = ['Semua', ...new Set(state.catalogItems.map((i) => i.category).filter(Boolean))];
+      const pillsEl = document.getElementById('catalog-category-pills');
+      if (pillsEl) {
+        pillsEl.innerHTML = cats.map((c) => {
+          const active = state.catalogCategory === c;
+          return `<button type="button" onclick="setCatalogCategory('${esc(c)}')" class="px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0 border ${active ? 'gr-btn-primary border-transparent' : 'bg-[var(--bg-card)] border-[var(--border-soft)]'}">${esc(c)}</button>`;
+        }).join('');
+      }
+
+      const q = (document.getElementById('catalog-search-input')?.value || '').toLowerCase().trim();
+      const filtered = state.catalogItems.filter((item) => {
+        const matchCat = state.catalogCategory === 'Semua' || item.category === state.catalogCategory;
+        const matchText = (item.name || '').toLowerCase().includes(q) || (item.description || '').toLowerCase().includes(q);
+        return matchCat && matchText;
+      });
+
+      const gridEl = document.getElementById('catalog-grid');
+      if (!gridEl) return;
+
+      if (!filtered.length) {
+        gridEl.innerHTML = `<div class="sm:col-span-2 xl:col-span-3 gr-card p-8 text-center text-xs text-[var(--text-muted)]">Belum ada menu yang tampil di katalog kategori ini.</div>`;
+        return;
+      }
+
+      const internal = isInternal();
+      gridEl.innerHTML = filtered.map((item) => {
+        const avail = item.is_available !== false;
+        const msg = encodeURIComponent(`Halo ${state.businessInfo?.business_name || 'Galery Rasa'}, saya mau pesan *${item.name}* (${fmtRp(item.price)}). Apakah stoknya tersedia?`);
+        const waHref = waNum ? `https://wa.me/${waNum}?text=${msg}` : '#';
+
+        return `
+          <div class="gr-card overflow-hidden flex flex-col justify-between">
+            <div>
+              <div class="relative h-44 bg-[var(--bg-soft)] flex items-center justify-center overflow-hidden">
+                ${item.image_url
+                  ? `<img src="${esc(item.image_url)}" alt="${esc(item.name)}" class="w-full h-full object-cover" onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');" />`
+                  : ''}
+                <div class="${item.image_url ? 'hidden' : ''} flex flex-col items-center justify-center text-[var(--text-muted)] gap-1">
+                  <i data-lucide="utensils" class="w-8 h-8 opacity-40"></i>
+                  <span class="text-[11px] font-bold">Galery Rasa</span>
+                </div>
+                <span class="absolute top-3 left-3 text-[10px] font-bold uppercase px-2.5 py-1 rounded-full bg-espresso/85 text-[#F8E7BD]">${esc(item.category || 'Snack')}</span>
+                <span class="absolute top-3 right-3 text-[10px] font-bold uppercase px-2.5 py-1 rounded-full ${avail ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'}">${avail ? 'Tersedia' : 'Habis'}</span>
+              </div>
+              <div class="p-4 space-y-1.5">
+                <h4 class="font-extrabold text-base leading-snug">${esc(item.name)}</h4>
+                <div class="text-base font-extrabold text-goldDark dark:text-gold">${fmtRp(item.price)}</div>
+                <p class="text-xs text-[var(--text-muted)] line-clamp-2">${esc(item.description || 'Camilan renyah berkualitas dari Galery Rasa.')}</p>
+              </div>
+            </div>
+
+            <div class="p-4 pt-0 space-y-2">
+              ${waNum
+                ? `<a href="${waHref}" target="_blank" rel="noopener" class="${avail ? 'gr-btn-gold' : 'bg-gray-400 pointer-events-none text-white rounded-xl font-bold'} w-full py-2.5 text-xs flex items-center justify-center gap-1.5">
+                    <i data-lucide="message-circle" class="w-4 h-4"></i> ${avail ? 'Pesan via WhatsApp' : 'Stok Habis'}
+                  </a>`
+                : `<button type="button" onclick="showToast('Nomor WhatsApp Bisnis belum diatur oleh Owner.', 'info')" class="w-full py-2.5 rounded-xl bg-[var(--bg-soft)] text-xs font-bold">Pesan via WhatsApp</button>`
+              }
+
+              ${internal ? `
+                <div class="flex items-center gap-2 pt-1">
+                  <button type="button" onclick="toggleCatalogAvail('${item.id}', ${!avail})" class="flex-1 py-1.5 rounded-lg bg-[var(--bg-soft)] border border-[var(--border-soft)] text-[11px] font-bold">
+                    ${avail ? 'Set Habis' : 'Set Tersedia'}
+                  </button>
+                  <button type="button" onclick="deleteCatalogItem('${item.id}', '${esc(item.name)}')" class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-500/10">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function setCatalogCategory(cat) {
+      state.catalogCategory = cat;
+      renderCatalog();
+      lucide.createIcons();
+    }
+
+    function copyCatalogLink() {
+      const base = window.location.origin + window.location.pathname;
+      const url = `${base}?mode=katalog`;
+      copyTextSafe(url, 'Link Katalog Publik disalin! Siap dibagikan ke pembeli.');
+    }
+
+    function openCatalogModal() {
+      openModal(
+        'Tambah Menu Katalog',
+        'Tampilkan produk baru di etalase publik Galery Rasa',
+        `
+        <form onsubmit="saveCatalogItem(event)" class="space-y-4">
+          <div>
+            <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Nama Menu</label>
+            <input id="cat-name" type="text" required class="gr-input" placeholder="Contoh: Basreng Daun Jeruk Pedas" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Kategori</label>
+              <input id="cat-category" type="text" required value="Camilan Gurih" class="gr-input" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Harga Jual (Rp)</label>
+              <input id="cat-price" type="number" min="0" step="any" required class="gr-input" placeholder="12000" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">URL Foto Produk (Opsional)</label>
+            <input id="cat-img" type="url" class="gr-input" placeholder="https://..." />
+          </div>
+          <div>
+            <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Deskripsi Singkat</label>
+            <textarea id="cat-desc" rows="2" class="gr-input" placeholder="Renyah, bumbu melimpah, cocok teman santai"></textarea>
+          </div>
+          <button type="submit" class="gr-btn-gold w-full py-3 text-xs">Publikasikan Menu</button>
+        </form>
+        `
+      );
+    }
+
+    async function saveCatalogItem(e) {
+      e.preventDefault();
+      markLocalWrite();
+      const payload = {
+        name: document.getElementById('cat-name').value.trim(),
+        category: document.getElementById('cat-category').value.trim() || 'Snack',
+        price: Number(document.getElementById('cat-price').value) || 0,
+        image_url: document.getElementById('cat-img').value.trim() || null,
+        description: document.getElementById('cat-desc').value.trim(),
+        is_available: true
+      };
+      const { error } = await supabaseClient.from('catalog_items').insert(payload);
+      if (error) return showToast('Gagal menyimpan menu: ' + error.message, 'error');
+      closeModal();
+      showToast('Menu baru berhasil ditambahkan ke Katalog!', 'success');
+      await syncAllData(false);
+    }
+
+    async function toggleCatalogAvail(id, nextState) {
+      markLocalWrite();
+      const { error } = await supabaseClient.from('catalog_items').update({ is_available: nextState }).eq('id', id);
+      if (error) return showToast('Gagal mengubah status stok: ' + error.message, 'error');
+      showToast(nextState ? 'Menu ditandai Tersedia.' : 'Menu ditandai Habis.', 'info');
+      await syncAllData(false);
+    }
+
+    function deleteCatalogItem(id, name) {
+      openConfirmModal('Hapus Menu Katalog', `Hapus "${name}" dari etalase katalog publik?`, async () => {
+        markLocalWrite();
+        const { error } = await supabaseClient.from('catalog_items').delete().eq('id', id);
+        if (error) return showToast('Gagal menghapus menu: ' + error.message, 'error');
+        showToast('Menu katalog dihapus.', 'info');
+        await syncAllData(false);
+      });
+    }
+
+    // =========================================================================
+    // RENDER & ACTIONS: BRANDING & COPYWRITING
+    // =========================================================================
+    function renderBranding() {
+      if (state.brandKit) {
+        const tag = document.getElementById('bk-tagline');
+        const pos = document.getElementById('bk-positioning');
+        const ton = document.getElementById('bk-tone');
+        const tgt = document.getElementById('bk-target');
+        if (tag) tag.value = state.brandKit.tagline || '';
+        if (pos) pos.value = state.brandKit.positioning || '';
+        if (ton) ton.value = state.brandKit.tone_of_voice || '';
+        if (tgt) tgt.value = state.brandKit.target_audience || '';
+      }
+
+      const countEl = document.getElementById('copywriting-count');
+      if (countEl) countEl.textContent = state.copywritings.length;
+
+      const listEl = document.getElementById('copywriting-list');
+      if (!listEl) return;
+
+      if (!state.copywritings.length) {
+        listEl.innerHTML = `<div class="gr-card p-6 text-center text-xs text-[var(--text-muted)]">Belum ada bank copywriting. Klik <b>+ Konten Baru</b> untuk menyimpan template caption promosi.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = state.copywritings.map((cw) => `
+        <div class="gr-card p-4 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-gold/20 text-goldDark dark:text-gold">${esc(cw.channel || 'Instagram / WA')}</span>
+              <h5 class="font-extrabold text-sm mt-1">${esc(cw.title)}</h5>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="copyTextSafe(${esc(JSON.stringify(cw.content || ''))}, 'Caption berhasil disalin!')" class="px-3 py-1.5 rounded-lg gr-btn-primary text-xs inline-flex items-center gap-1">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i> Salin
+              </button>
+              <button type="button" onclick="deleteCopywriting('${cw.id}')" class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-500/10">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+          <p class="text-xs text-[var(--text-muted)] whitespace-pre-line bg-[var(--bg-soft)] p-3 rounded-xl">${esc(cw.content)}</p>
+        </div>
+      `).join('');
+    }
+
+    async function saveBrandKit(e) {
+      e.preventDefault();
+      markLocalWrite();
+      const payload = {
+        id: 1,
+        tagline: document.getElementById('bk-tagline').value.trim(),
+        positioning: document.getElementById('bk-positioning').value.trim(),
+        tone_of_voice: document.getElementById('bk-tone').value.trim(),
+        target_audience: document.getElementById('bk-target').value.trim()
+      };
+      const { error } = await supabaseClient.from('brand_kit').upsert(payload);
+      if (error) return showToast('Gagal menyimpan Brand Kit: ' + error.message, 'error');
+      showToast('Panduan Brand Kit tersimpan!', 'success');
+      await syncAllData(false);
+    }
+
+    function openCopywritingModal() {
+      openModal(
+        'Tambah Template Copywriting',
+        'Simpan caption promo untuk WhatsApp Story, Instagram, atau TikTok',
+        `
+        <form onsubmit="saveCopywriting(event)" class="space-y-4">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Judul Konten</label>
+              <input id="cw-title" type="text" required class="gr-input" placeholder="Promo Jumat Berkah" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Platform</label>
+              <input id="cw-channel" type="text" value="WhatsApp & Instagram" class="gr-input" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Isi Caption / Teks Promosi</label>
+            <textarea id="cw-content" rows="4" required class="gr-input" placeholder="Tulis caption menarik di sini..."></textarea>
+          </div>
+          <button type="submit" class="gr-btn-gold w-full py-3 text-xs">Simpan Copywriting</button>
+        </form>
+        `
+      );
+    }
+
+    async function saveCopywriting(e) {
+      e.preventDefault();
+      markLocalWrite();
+      const payload = {
+        title: document.getElementById('cw-title').value.trim(),
+        channel: document.getElementById('cw-channel').value.trim() || 'Sosial Media',
+        content: document.getElementById('cw-content').value.trim()
+      };
+      const { error } = await supabaseClient.from('copywritings').insert(payload);
+      if (error) return showToast('Gagal menyimpan konten: ' + error.message, 'error');
+      closeModal();
+      showToast('Template copywriting disimpan!', 'success');
+      await syncAllData(false);
+    }
+
+    function deleteCopywriting(id) {
+      openConfirmModal('Hapus Copywriting', 'Hapus template caption ini?', async () => {
+        markLocalWrite();
+        const { error } = await supabaseClient.from('copywritings').delete().eq('id', id);
+        if (error) return showToast('Gagal menghapus konten: ' + error.message, 'error');
+        showToast('Copywriting dihapus.', 'info');
+        await syncAllData(false);
+      });
     }
 
     // =========================================================================
