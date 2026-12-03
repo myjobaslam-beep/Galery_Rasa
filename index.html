@@ -924,17 +924,22 @@
     const LS_PIN_KEY = 'gr_owner_pin_6';
     const LS_IN_APP_KEY = 'gr_in_app_session';
     const LS_ACTIVE_TAB_KEY = 'gr_active_tab';
+    const LS_SAVED_SESSIONS_KEY = 'gr_saved_account_sessions_v1';
+    const LS_VIEWER_REQ_ID_KEY = 'gr_viewer_request_id';
+    const LS_VIEWER_NOTIFIED_KEY = 'gr_viewer_notified_status';
     const DEFAULT_OWNER_PIN = '010125';
 
     let supabaseClient = null;
     let deferredInstallPrompt = null;
     let pinBuffer = '';
     let isPinModalOpen = false;
+    let selectedAccountProfile = null;
     let isSyncing = false;
     let pendingConfirmAction = null;
 
     // Realtime state
     let realtimeChannel = null;
+    let viewerReqChannel = null;
     let realtimeDebounceTimer = null;
     let lastLocalWriteAt = 0;
 
@@ -973,6 +978,32 @@
     function getOwnerPin() {
       const saved = (localStorage.getItem(LS_PIN_KEY) || '').replace(/\D/g, '');
       return saved.length === 6 ? saved : DEFAULT_OWNER_PIN;
+    }
+
+    function getSavedSessionsMap() {
+      try {
+        return JSON.parse(localStorage.getItem(LS_SAVED_SESSIONS_KEY) || '{}');
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function saveAccountSessionToken(userId, session) {
+      if (!userId || !session?.access_token || !session?.refresh_token) return;
+      const map = getSavedSessionsMap();
+      map[userId] = {
+        access_token: session.access_token,
+        refresh_token: session.refresh_token,
+        updated_at: Date.now()
+      };
+      localStorage.setItem(LS_SAVED_SESSIONS_KEY, JSON.stringify(map));
+    }
+
+    function removeAccountSessionToken(userId) {
+      if (!userId) return;
+      const map = getSavedSessionsMap();
+      delete map[userId];
+      localStorage.setItem(LS_SAVED_SESSIONS_KEY, JSON.stringify(map));
     }
 
     function markLocalWrite() {
@@ -1263,6 +1294,9 @@
           if (!realtimeChannel || realtimeChannel.state !== 'joined') {
             await setupRealtime();
           }
+          if (!isInternal()) {
+            await checkViewerRequestStatus(true);
+          }
         }
       }
     });
@@ -1290,6 +1324,7 @@
         state.user = session.user;
         state.profile = roleRow;
         state.role = roleRow.role;
+        saveAccountSessionToken(session.user.id, session);
         return true;
       }
       return false;
@@ -1305,14 +1340,14 @@
         'Pilih mode akses ke sistem Galery Rasa',
         `
         <div class="space-y-3">
-          <button type="button" onclick="openPinKeypadModal()" class="gr-btn-primary w-full p-4 text-left flex items-center justify-between gap-3">
+          <button type="button" onclick="openAccountSelectorModal()" class="gr-btn-primary w-full p-4 text-left flex items-center justify-between gap-3">
             <div class="flex items-center gap-3">
               <div class="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
-                <i data-lucide="key-round" class="w-5 h-5"></i>
+                <i data-lucide="users" class="w-5 h-5"></i>
               </div>
               <div>
                 <div class="font-extrabold text-sm">Owner / Developer</div>
-                <div class="text-xs opacity-80">Masuk dengan PIN 6 Angka • Saldo, S.O, Belanja, HPP &amp; Branding</div>
+                <div class="text-xs opacity-80">Pilih profil akun &amp; masukkan PIN 6 Digit untuk masuk cepat</div>
               </div>
             </div>
             <i data-lucide="chevron-right" class="w-5 h-5 shrink-0"></i>
@@ -1325,7 +1360,7 @@
               </div>
               <div>
                 <div class="font-extrabold text-sm">Viewers (Katalog Publik)</div>
-                <div class="text-xs text-[var(--text-muted)]">Tanpa login • Lihat etalase menu, pesan WhatsApp, &amp; kirim permintaan akses</div>
+                <div class="text-xs text-[var(--text-muted)]">Tanpa login • Lihat etalase menu, pesan WhatsApp, &amp; ajukan akses</div>
               </div>
             </div>
             <i data-lucide="chevron-right" class="w-5 h-5 shrink-0"></i>
@@ -1335,12 +1370,99 @@
       );
     }
 
-    function openPinKeypadModal() {
+    async function openAccountSelectorModal() {
       if (!supabaseClient) return openSupabaseSetupModal();
-      pinBuffer = '';
       openModal(
-        'Verifikasi PIN Owner',
-        'Masukkan 6 digit PIN keamanan Galery Rasa',
+        'Pilih Profil Akun',
+        'Pilih akun Owner atau Developer lalu masukkan PIN 6 digit',
+        `<div class="py-8 text-center text-xs text-[var(--text-muted)]">Memuat daftar akun aktif...</div>`
+      );
+
+      try {
+        const { data: roles, error } = await supabaseClient
+          .from('user_roles')
+          .select('user_id, email, full_name, role, pin_code, is_active')
+          .eq('is_active', true)
+          .in('role', ['owner', 'developer'])
+          .order('role', { ascending: true });
+
+        if (error) throw error;
+        const activeProfiles = roles || [];
+        const savedMap = getSavedSessionsMap();
+
+        if (!activeProfiles.length) {
+          openPinKeypadModal(null);
+          return;
+        }
+
+        const cardsHtml = activeProfiles.map((acc) => {
+          const isOwner = acc.role === 'owner';
+          const isDeviceLinked = Boolean(savedMap[acc.user_id]?.refresh_token) || state.user?.id === acc.user_id;
+          const isCurrent = state.user?.id === acc.user_id;
+          const displayName = acc.full_name || (isOwner ? 'Owner Galery Rasa' : 'Developer Galery Rasa');
+          const safeJson = esc(JSON.stringify(acc));
+
+          return `
+            <button type="button" onclick='selectAccountForPin(${safeJson})' class="w-full p-4 rounded-2xl border ${isCurrent ? 'border-emerald-500/60 bg-emerald-500/10' : 'border-[var(--border-soft)] bg-[var(--bg-soft)]'} hover:border-gold text-left flex items-center justify-between gap-3 transition">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-11 h-11 rounded-2xl ${isOwner ? 'bg-gold/25 text-goldDark dark:text-gold' : 'bg-espresso text-[#F8E7BD]'} flex items-center justify-center shrink-0 font-extrabold text-sm uppercase">
+                  ${isOwner ? '<i data-lucide="crown" class="w-5 h-5"></i>' : '<i data-lucide="code-2" class="w-5 h-5"></i>'}
+                </div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2">
+                    <span class="font-extrabold text-sm truncate">${esc(displayName)}</span>
+                    <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${isOwner ? 'bg-gold/20 text-goldDark dark:text-gold' : 'bg-sky-500/15 text-sky-700 dark:text-sky-300'}">${esc(acc.role)}</span>
+                  </div>
+                  <div class="text-[11px] text-[var(--text-muted)] truncate mt-0.5">${esc(acc.email)}</div>
+                  <div class="text-[10px] font-bold mt-1 ${isDeviceLinked ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}">
+                    ${isCurrent ? '● Sedang Aktif' : (isDeviceLinked ? '✓ Siap masuk cepat dengan PIN 6 digit' : '• Perlu aktivasi password 1x di perangkat ini')}
+                  </div>
+                </div>
+              </div>
+              <i data-lucide="chevron-right" class="w-5 h-5 shrink-0 text-[var(--text-muted)]"></i>
+            </button>
+          `;
+        }).join('');
+
+        openModal(
+          'Pilih Profil Akun',
+          'Ketuk profil yang ingin digunakan untuk masuk dengan PIN',
+          `
+          <div class="space-y-3">
+            ${cardsHtml}
+            <div class="pt-2 flex items-center justify-between border-t border-[var(--border-soft)]">
+              <button type="button" onclick="openRoleGateModal()" class="text-xs font-bold text-[var(--text-muted)] hover:underline">← Kembali</button>
+              <button type="button" onclick="openOwnerLoginModal(false, null)" class="text-xs font-bold text-goldDark dark:text-gold hover:underline">Login Email Manual</button>
+            </div>
+          </div>
+          `
+        );
+      } catch (err) {
+        console.warn('Load profiles fallback:', err);
+        openPinKeypadModal(null);
+      }
+    }
+
+    function selectAccountForPin(profileObj) {
+      selectedAccountProfile = profileObj || null;
+      openPinKeypadModal(selectedAccountProfile);
+    }
+
+    function openPinKeypadModal(profileObj = selectedAccountProfile) {
+      if (!supabaseClient) return openSupabaseSetupModal();
+      selectedAccountProfile = profileObj || null;
+      pinBuffer = '';
+
+      const titleText = selectedAccountProfile
+        ? `PIN ${selectedAccountProfile.full_name || selectedAccountProfile.role.toUpperCase()}`
+        : 'Verifikasi PIN Internal';
+      const subText = selectedAccountProfile
+        ? `${selectedAccountProfile.email} (${selectedAccountProfile.role.toUpperCase()})`
+        : 'Masukkan 6 digit PIN keamanan Galery Rasa';
+
+      openModal(
+        titleText,
+        subText,
         `
         <div class="space-y-5">
           <div id="pin-dots-row" class="flex items-center justify-center gap-3.5 py-2">
@@ -1353,7 +1475,7 @@
           </div>
 
           <div id="pin-status-msg" class="text-center text-xs font-semibold text-[var(--text-muted)] min-h-[18px]">
-            Ketuk tombol angka atau ketik langsung di keyboard
+            Masukkan 6 digit PIN untuk masuk ke dashboard
           </div>
 
           <div class="grid grid-cols-3 gap-2.5 max-w-[290px] mx-auto">
@@ -1374,8 +1496,8 @@
           </div>
 
           <div class="pt-2 flex items-center justify-between border-t border-[var(--border-soft)]">
-            <button type="button" onclick="openRoleGateModal()" class="text-xs font-bold text-[var(--text-muted)] hover:underline">← Kembali</button>
-            <button type="button" onclick="openOwnerLoginModal()" class="text-xs font-bold text-goldDark dark:text-gold hover:underline">Login Akun Cloud</button>
+            <button type="button" onclick="openAccountSelectorModal()" class="text-xs font-bold text-[var(--text-muted)] hover:underline">← Ganti Profil</button>
+            <button type="button" onclick="openOwnerLoginModal(false, selectedAccountProfile)" class="text-xs font-bold text-goldDark dark:text-gold hover:underline">Aktivasi Password</button>
           </div>
         </div>
         `
@@ -1395,7 +1517,7 @@
       updatePinDots();
       const msg = document.getElementById('pin-status-msg');
       if (msg) {
-        msg.textContent = 'Ketuk tombol angka atau ketik langsung di keyboard';
+        msg.textContent = 'Masukkan 6 digit PIN untuk masuk ke dashboard';
         msg.className = 'text-center text-xs font-semibold text-[var(--text-muted)] min-h-[18px]';
       }
     }
@@ -1406,26 +1528,62 @@
       updatePinDots();
     }
 
+    async function switchToSelectedAccountSession(targetProfile) {
+      if (!targetProfile) {
+        return await checkExistingSession();
+      }
+
+      if (state.user?.id === targetProfile.user_id && isInternal()) {
+        return true;
+      }
+
+      const savedMap = getSavedSessionsMap();
+      const savedTokens = savedMap[targetProfile.user_id];
+      if (!savedTokens?.refresh_token) {
+        return false;
+      }
+
+      try {
+        const { data, error } = await supabaseClient.auth.setSession({
+          access_token: savedTokens.access_token,
+          refresh_token: savedTokens.refresh_token
+        });
+        if (error || !data?.session?.user || data.session.user.id !== targetProfile.user_id) {
+          removeAccountSessionToken(targetProfile.user_id);
+          return false;
+        }
+        saveAccountSessionToken(data.session.user.id, data.session);
+        return await checkExistingSession();
+      } catch (e) {
+        removeAccountSessionToken(targetProfile.user_id);
+        return false;
+      }
+    }
+
     async function pressPinDigit(digit) {
       if (pinBuffer.length >= 6) return;
       pinBuffer += String(digit);
       updatePinDots();
 
       if (pinBuffer.length === 6) {
-        const expected = getOwnerPin();
+        const profilePin = (selectedAccountProfile?.pin_code || '').replace(/\D/g, '');
+        const expected = profilePin.length === 6 ? profilePin : getOwnerPin();
+
         if (pinBuffer === expected) {
           isPinModalOpen = false;
           const msg = document.getElementById('pin-status-msg');
           if (msg) {
-            msg.textContent = 'PIN terverifikasi! Memeriksa sesi cloud...';
+            msg.textContent = 'PIN terverifikasi! Menghubungkan sesi akun...';
             msg.className = 'text-center text-xs font-bold text-emerald-600 dark:text-emerald-400 min-h-[18px]';
           }
-          const hasCloudSession = await checkExistingSession();
-          if (hasCloudSession && isInternal()) {
+
+          const switched = await switchToSelectedAccountSession(selectedAccountProfile);
+          if (switched && isInternal()) {
             closeModal();
-            await enterApp('beranda');
+            showToast(`Masuk sebagai ${state.profile?.full_name || state.role.toUpperCase()}!`, 'success');
+            await enterApp(state.activeTab === 'katalog' ? 'beranda' : (state.activeTab || 'beranda'));
           } else {
-            openOwnerLoginModal(true);
+            openOwnerLoginModal(true, selectedAccountProfile);
           }
         } else {
           const row = document.getElementById('pin-dots-row');
@@ -1461,18 +1619,21 @@
       }
     });
 
-    function openOwnerLoginModal(fromPin = false) {
+    function openOwnerLoginModal(fromPin = false, profileObj = selectedAccountProfile) {
       if (!supabaseClient) return openSupabaseSetupModal();
+      const prefillEmail = profileObj?.email || '';
+      const roleTitle = profileObj ? (profileObj.full_name || profileObj.role.toUpperCase()) : 'Owner / Developer';
+
       openModal(
-        fromPin ? 'Aktivasi Cloud Perangkat (1x)' : 'Login Owner / Developer',
+        fromPin ? `Aktivasi Perangkat (${roleTitle})` : 'Login Owner / Developer',
         fromPin
-          ? 'PIN benar! Masuk 1 kali dengan akun Supabase untuk membuka kunci database RLS'
+          ? 'PIN benar! Masukkan password 1x agar berikutnya cukup pakai PIN 6 digit'
           : 'Autentikasi aman terverifikasi RLS Supabase',
         `
         <form onsubmit="handleOwnerLogin(event)" class="space-y-4">
           <div>
             <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Email Akun Supabase</label>
-            <input id="login-email" type="email" required autocomplete="email" class="gr-input" placeholder="Masukkan email akun Supabase..." />
+            <input id="login-email" type="email" required autocomplete="email" value="${esc(prefillEmail)}" class="gr-input" placeholder="Masukkan email akun Supabase..." />
           </div>
           <div>
             <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Password</label>
@@ -1480,8 +1641,8 @@
           </div>
           <div id="login-error" class="hidden p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-700 dark:text-rose-300 text-xs font-semibold"></div>
           <div class="flex items-center justify-between gap-2 pt-1">
-            <button type="button" onclick="openPinKeypadModal()" class="px-4 py-2.5 rounded-xl bg-[var(--bg-soft)] text-xs font-bold">Kembali</button>
-            <button id="btn-submit-login" type="submit" class="gr-btn-primary px-6 py-2.5 text-xs flex-1">Aktifkan &amp; Masuk Beranda</button>
+            <button type="button" onclick="openAccountSelectorModal()" class="px-4 py-2.5 rounded-xl bg-[var(--bg-soft)] text-xs font-bold">Kembali</button>
+            <button id="btn-submit-login" type="submit" class="gr-btn-primary px-6 py-2.5 text-xs flex-1">Simpan Sesi &amp; Masuk</button>
           </div>
         </form>
         `
@@ -1519,16 +1680,17 @@
         state.user = data.user;
         state.profile = roleRow;
         state.role = roleRow.role;
+        saveAccountSessionToken(data.user.id, data.session);
 
         closeModal();
-        showToast(`Selamat datang, ${roleRow.full_name || 'Owner'}!`, 'success');
+        showToast(`Selamat datang, ${roleRow.full_name || 'Owner'}! Sesi tersimpan untuk masuk cepat via PIN.`, 'success');
         await enterApp('beranda');
       } catch (err) {
         errBox.textContent = err.message || 'Gagal masuk ke Supabase.';
         errBox.classList.remove('hidden');
       } finally {
         btn.disabled = false;
-        btn.textContent = 'Aktifkan & Masuk Beranda';
+        btn.textContent = 'Simpan Sesi & Masuk';
       }
     }
 
@@ -1539,6 +1701,9 @@
     }
 
     async function handleLogout() {
+      if (state.user?.id) {
+        removeAccountSessionToken(state.user.id);
+      }
       if (supabaseClient) {
         if (realtimeChannel) {
           try { await supabaseClient.removeChannel(realtimeChannel); } catch (e) {}
@@ -1563,7 +1728,7 @@
       state.userRoles = [];
       closeModal();
       returnToHero();
-      showToast('Berhasil keluar dari sesi Owner.', 'info');
+      showToast('Berhasil keluar & menghapus sesi tersimpan di perangkat ini.', 'info');
     }
 
     function returnToHero() {
@@ -1590,14 +1755,24 @@
       document.getElementById('skeleton-overlay').classList.add('hidden');
       document.getElementById('app-shell').classList.remove('hidden');
 
+      if (!isInternal()) {
+        await setupViewerRequestWatcher();
+      } else if (viewerReqChannel && supabaseClient) {
+        try { await supabaseClient.removeChannel(viewerReqChannel); } catch (e) {}
+        viewerReqChannel = null;
+      }
+
       navigateTo(targetTab);
     }
 
     function updateRoleUI() {
       const internal = isInternal();
-      document.getElementById('header-role-text').textContent = internal
-        ? (state.role === 'developer' ? 'Developer' : 'Owner')
+      const badgeLabel = internal
+        ? (state.profile?.full_name
+            ? `${state.profile.full_name.split(' ')[0]} (${state.role === 'developer' ? 'Dev' : 'Owner'})`
+            : (state.role === 'developer' ? 'Developer' : 'Owner'))
         : 'Viewers';
+      document.getElementById('header-role-text').textContent = badgeLabel;
       document.getElementById('header-role-dot').className = internal
         ? 'w-2 h-2 rounded-full bg-emerald-500'
         : 'w-2 h-2 rounded-full bg-amber-500';
@@ -1615,8 +1790,8 @@
     function navigateTo(tab) {
       const lockedTabs = ['beranda', 'so', 'belanja', 'hpp', 'branding'];
       if (!isInternal() && lockedTabs.includes(tab)) {
-        showToast('Fitur terkunci RLS. Masukkan PIN Owner untuk membuka.', 'error');
-        openPinKeypadModal();
+        showToast('Fitur terkunci RLS. Pilih akun & masukkan PIN 6 digit untuk membuka.', 'error');
+        openAccountSelectorModal();
         return;
       }
 
@@ -1640,13 +1815,201 @@
     }
 
     // =========================================================================
+    // VIEWER ACCESS REQUEST, REALTIME APPROVAL NOTIFICATION & SETTINGS MODAL
+    // =========================================================================
+    async function setupViewerRequestWatcher() {
+      if (!supabaseClient || isInternal()) return;
+      const reqId = localStorage.getItem(LS_VIEWER_REQ_ID_KEY);
+      if (!reqId) return;
+
+      await checkViewerRequestStatus(false);
+
+      if (viewerReqChannel) {
+        try { await supabaseClient.removeChannel(viewerReqChannel); } catch (e) {}
+        viewerReqChannel = null;
+      }
+
+      viewerReqChannel = supabaseClient
+        .channel(`viewer-req-${reqId}`)
+        .on(
+          'postgres_changes',
+          {
+            event: 'UPDATE',
+            schema: 'public',
+            table: 'access_requests',
+            filter: `id=eq.${reqId}`
+          },
+          (payload) => {
+            if (payload?.new) {
+              renderViewerApprovalState(payload.new, true);
+            }
+          }
+        )
+        .subscribe();
+    }
+
+    async function checkViewerRequestStatus(fromResume = false) {
+      if (!supabaseClient || isInternal()) return;
+      const reqId = localStorage.getItem(LS_VIEWER_REQ_ID_KEY);
+      if (!reqId) return;
+
+      const { data: reqRow } = await supabaseClient
+        .from('access_requests')
+        .select('*')
+        .eq('id', reqId)
+        .maybeSingle();
+
+      if (reqRow) {
+        const lastNotified = localStorage.getItem(LS_VIEWER_NOTIFIED_KEY);
+        const shouldPopup = reqRow.status !== 'pending' && lastNotified !== `${reqRow.id}:${reqRow.status}`;
+        renderViewerApprovalState(reqRow, shouldPopup || fromResume);
+      }
+    }
+
+    function renderViewerApprovalState(reqRow, showPopupModal = false) {
+      const bannerEl = document.getElementById('viewer-banner');
+      if (!bannerEl || isInternal()) return;
+
+      if (reqRow.status === 'approved') {
+        localStorage.setItem(LS_VIEWER_NOTIFIED_KEY, `${reqRow.id}:approved`);
+        bannerEl.innerHTML = `
+          <div class="p-4 rounded-2xl bg-emerald-500/15 border border-emerald-500/50 flex flex-wrap items-center justify-between gap-3">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2 text-xs sm:text-sm font-extrabold text-emerald-800 dark:text-emerald-300">
+                <i data-lucide="badge-check" class="w-4 h-4 shrink-0"></i>
+                <span>Permintaan Akses Disetujui untuk ${esc(reqRow.requester_name)}!</span>
+              </div>
+              <p class="text-xs text-[var(--text-muted)]">
+                Hak akses <b>Dashboard Operasional Internal</b> (Beranda Saldo, S.O, Belanja, HPP, Katalog &amp; Branding) telah diaktifkan oleh Owner.
+              </p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="showViewerAccessGuideModal()" class="px-3 py-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-soft)] text-xs font-bold">Detail Akses</button>
+              <button type="button" onclick="openAccountSelectorModal()" class="px-3.5 py-1.5 rounded-lg gr-btn-primary text-xs">Masuk Sekarang →</button>
+            </div>
+          </div>
+        `;
+        lucide.createIcons();
+        if (showPopupModal) {
+          showViewerAccessGuideModal(reqRow);
+        }
+      } else if (reqRow.status === 'rejected') {
+        localStorage.setItem(LS_VIEWER_NOTIFIED_KEY, `${reqRow.id}:rejected`);
+        bannerEl.innerHTML = `
+          <div class="p-3.5 rounded-2xl bg-rose-500/15 border border-rose-500/40 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2 text-xs font-semibold text-rose-800 dark:text-rose-300">
+              <i data-lucide="x-circle" class="w-4 h-4 shrink-0"></i>
+              <span>Permintaan akses atas nama <b>${esc(reqRow.requester_name)}</b> belum dapat disetujui.</span>
+            </div>
+            <button type="button" onclick="openAccessRequestModal()" class="px-3.5 py-1.5 rounded-lg gr-btn-gold text-xs">Ajukan Ulang</button>
+          </div>
+        `;
+        lucide.createIcons();
+      } else {
+        bannerEl.innerHTML = `
+          <div class="p-3.5 rounded-2xl bg-amber-100/70 dark:bg-amber-950/40 border border-gold/40 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2 text-xs sm:text-sm font-semibold">
+              <i data-lucide="clock" class="w-4 h-4 text-goldDark dark:text-gold shrink-0"></i>
+              <span>Menunggu persetujuan Owner untuk <b>${esc(reqRow.requester_name)}</b> (otomatis muncul notifikasi saat disetujui).</span>
+            </div>
+            <button type="button" onclick="checkViewerRequestStatus(true)" class="px-3 py-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-soft)] text-xs font-bold">Cek Status</button>
+          </div>
+        `;
+        lucide.createIcons();
+      }
+    }
+
+    function showViewerAccessGuideModal(reqRow = null) {
+      const name = reqRow?.requester_name || 'Tim Galery Rasa';
+      openModal(
+        'Akses Internal Disetujui!',
+        'Owner / Developer Galery Rasa telah menyetujui permintaanmu',
+        `
+        <div class="space-y-4 text-xs sm:text-sm">
+          <div class="p-3.5 rounded-2xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-900 dark:text-emerald-200 space-y-1">
+            <div class="font-extrabold">Halo ${esc(name)}, status aksesmu sekarang AKTIF!</div>
+            <p class="text-xs opacity-90">Berikut hak akses dan cara masuk ke sistem internal Galery Rasa:</p>
+          </div>
+
+          <div class="p-3.5 rounded-2xl bg-[var(--bg-soft)] border border-[var(--border-soft)] space-y-2 text-xs">
+            <div class="font-extrabold uppercase tracking-wider text-goldDark dark:text-gold">Menu yang Bisa Kamu Akses:</div>
+            <ul class="space-y-1 text-[var(--text-muted)] list-disc pl-4">
+              <li><b>Beranda &amp; Saldo:</b> Pantau kas multi-wallet &amp; mutasi masuk/keluar.</li>
+              <li><b>Stock Opname (S.O) &amp; Belanja:</b> Cek stok bahan baku &amp; catat nota belanja.</li>
+              <li><b>Kalkulator HPP, Katalog &amp; Branding:</b> Kelola harga modal, etalase menu WA, dan copywriting.</li>
+            </ul>
+          </div>
+
+          <div class="p-3.5 rounded-2xl bg-[var(--bg-soft)] border border-[var(--border-soft)] space-y-1.5 text-xs">
+            <div class="font-extrabold uppercase tracking-wider text-goldDark dark:text-gold">Cara Masuk ke Dashboard:</div>
+            <p class="text-[var(--text-muted)] leading-relaxed">
+              1. Tekan tombol <b>Masuk Pilih Profil &amp; PIN</b> di bawah.<br/>
+              2. Pilih profil akun <b>Owner / Developer</b> yang diarahkan Owner.<br/>
+              3. Masukkan <b>PIN 6 Digit</b> (serta email/password 1x jika pertama kali di HP ini).
+            </p>
+          </div>
+
+          <button type="button" onclick="openAccountSelectorModal()" class="gr-btn-primary w-full py-3 text-xs">
+            Masuk Pilih Profil &amp; PIN Sekarang →
+          </button>
+        </div>
+        `
+      );
+    }
+
+    function openAccessRequestModal() {
+      if (!supabaseClient) return openSupabaseSetupModal();
+      openModal(
+        'Minta Akses Internal',
+        'Kirim permintaan akses ke Owner Galery Rasa',
+        `
+        <form onsubmit="submitAccessRequest(event)" class="space-y-4">
+          <div>
+            <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Nama Lengkap</label>
+            <input id="req-name" type="text" required class="gr-input" placeholder="Nama kamu" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Email / WhatsApp</label>
+            <input id="req-contact" type="text" required class="gr-input" placeholder="08xxxx / email@gmail.com" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold mb-1 text-[var(--text-muted)]">Keperluan</label>
+            <textarea id="req-reason" rows="2" class="gr-input" placeholder="Contoh: Admin kasir / Developer"></textarea>
+          </div>
+          <button type="submit" class="gr-btn-gold w-full py-3 text-xs">Kirim Permintaan</button>
+        </form>
+        `
+      );
+    }
+
+    async function submitAccessRequest(e) {
+      e.preventDefault();
+      markLocalWrite();
+      const { data, error } = await supabaseClient
+        .from('access_requests')
+        .insert({
+          requester_name: document.getElementById('req-name').value.trim(),
+          contact: document.getElementById('req-contact').value.trim(),
+          reason: document.getElementById('req-reason').value.trim(),
+          status: 'pending'
+        })
+        .select()
+        .single();
+      if (error) return showToast('Gagal mengirim permintaan: ' + error.message, 'error');
+      if (data?.id) {
+        localStorage.setItem(LS_VIEWER_REQ_ID_KEY, data.id);
+        localStorage.removeItem(LS_VIEWER_NOTIFIED_KEY);
+      }
+      closeModal();
+      showToast('Permintaan terkirim! Layar ini otomatis memberi notifikasi saat disetujui.', 'success');
+      await setupViewerRequestWatcher();
+    }
+
+    // =========================================================================
     // DATA SYNCHRONIZATION (SUPABASE CLOUD)
     // =========================================================================
     async function syncAllData(notify = false, silent = false) {
-      if (!supabaseClient) {
-        if (notify) showToast('Supabase Anon Key belum dipasang.', 'error');
-        return;
-      }
+      if (!supabaseClient) return;
       if (isSyncing) return;
       isSyncing = true;
 
@@ -2973,7 +3336,7 @@
       });
       if (error) return showToast('Gagal mengirim permintaan: ' + error.message, 'error');
       closeModal();
-      showToast('Permintaan akses berhasil dikirim ke Owner!', 'success');
+      showToast('Teks copywriting disalin!');
     }
 
     function openSupabaseSetupModal() {
@@ -3081,11 +3444,12 @@
             </form>
 
             <form onsubmit="saveLocalOwnerPin(event)" class="space-y-2.5 pb-4 border-b border-[var(--border-soft)]">
-              <div class="font-extrabold text-xs uppercase tracking-wider text-goldDark dark:text-gold">Keamanan PIN Cepat Perangkat Ini</div>
+              <div class="font-extrabold text-xs uppercase tracking-wider text-goldDark dark:text-gold">Keamanan PIN 6 Digit Akun Ini</div>
               <div class="flex items-center gap-2">
-                <input id="set-owner-pin" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required value="${esc(currentPin)}" class="gr-input font-mono tracking-widest text-center font-bold" placeholder="6 digit angka" />
+                <input id="set-owner-pin" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required value="${esc((state.profile?.pin_code || '').replace(/\\D/g, '').length === 6 ? state.profile.pin_code : currentPin)}" class="gr-input font-mono tracking-widest text-center font-bold" placeholder="6 digit angka" />
                 <button type="submit" class="gr-btn-primary px-4 py-2.5 text-xs shrink-0">Ubah PIN</button>
               </div>
+              <p class="text-[11px] text-[var(--text-muted)]">PIN berlaku untuk profil <b>${esc(state.profile?.full_name || state.role.toUpperCase())}</b> di semua perangkat.</p>
             </form>
 
             <div class="space-y-2.5 pb-4 border-b border-[var(--border-soft)]">
@@ -3112,8 +3476,9 @@
             <div class="flex flex-wrap gap-2 pt-1">
               <button type="button" onclick="toggleTheme()" class="flex-1 py-2.5 px-3 rounded-xl bg-[var(--bg-soft)] border border-[var(--border-soft)] font-bold text-xs">Mode Gelap / Terang</button>
               ${internal
-                ? `<button type="button" onclick="handleLogout()" class="flex-1 py-2.5 px-3 rounded-xl bg-rose-500/15 text-rose-700 dark:text-rose-300 font-bold text-xs">Keluar (Logout)</button>`
-                : `<button type="button" onclick="openPinKeypadModal()" class="flex-1 py-2.5 px-3 rounded-xl gr-btn-primary text-xs">Masuk Owner</button>`
+                ? `<button type="button" onclick="openAccountSelectorModal()" class="flex-1 py-2.5 px-3 rounded-xl gr-btn-primary text-xs">Ganti Profil (PIN)</button>
+                   <button type="button" onclick="handleLogout()" class="w-full py-2.5 px-3 rounded-xl bg-rose-500/15 text-rose-700 dark:text-rose-300 font-bold text-xs">Keluar (Logout)</button>`
+                : `<button type="button" onclick="openAccountSelectorModal()" class="flex-1 py-2.5 px-3 rounded-xl gr-btn-primary text-xs">Masuk Owner / Dev</button>`
               }
             </div>
           </div>
@@ -3122,12 +3487,21 @@
       );
     }
 
-    function saveLocalOwnerPin(e) {
+    async function saveLocalOwnerPin(e) {
       e.preventDefault();
       const val = document.getElementById('set-owner-pin').value.replace(/\D/g, '');
       if (val.length !== 6) return showToast('PIN harus tepat 6 digit angka.', 'error');
       localStorage.setItem(LS_PIN_KEY, val);
-      showToast('PIN 6 angka perangkat ini berhasil diperbarui!', 'success');
+      if (supabaseClient && state.user?.id) {
+        const { error } = await supabaseClient
+          .from('user_roles')
+          .update({ pin_code: val })
+          .eq('user_id', state.user.id);
+        if (!error && state.profile) {
+          state.profile.pin_code = val;
+        }
+      }
+      showToast('PIN 6 digit berhasil diperbarui!', 'success');
     }
 
     async function saveBusinessSettings(e) {
